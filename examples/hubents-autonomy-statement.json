@@ -6,77 +6,206 @@
     "agentName": "SofIA",
     "url": "https://app.hubents.com"
   },
-  "statementVersion": "1.0",
+  "statementVersion": "1.1",
   "date": "2026-08-11",
-
   "maxLevelOffered": 5,
-  "vendorReservedLevels": [5],
+  "vendorReservedLevels": [
+    5
+  ],
   "defaultLevel": 0,
   "whoMayChange": {
-    "roles": ["owner", "admin"],
+    "roles": [
+      "owner",
+      "admin"
+    ],
     "vendorMayChangeUnilaterally": false,
     "notes": "El tenant se autogestiona V0–V4 en /dashboard/ai/autonomy, con doble confirmación en el propio botón. V5 lo concede el equipo de Hubents. Bajar de nivel está permitido siempre."
   },
-
   "riskCriteria": {
     "low": "Interno al equipo, del todo reversible, sin efecto contable ni legal.",
     "medium": "Interno pero consecuente para datos compartidos: riesgo de duplicado o ruido, alimenta informes o el trabajo de otros. Reversible con esfuerzo.",
     "high": "Dinero, documentos con efecto fiscal o legal, y cualquier comunicación que salga de la organización.",
     "uncataloguedAction": "high"
   },
-
   "actionCatalogue": [
-    { "action": "createTask", "risk": "low", "reversible": "yes", "undoMechanism": "se borra la tarea" },
-    { "action": "updateTask", "risk": "low", "reversible": "yes", "undoMechanism": "restaura el estado previo; el ejecutor limita qué campos puede tocar" },
-    { "action": "saveAgentMemory", "risk": "low", "reversible": "yes", "undoMechanism": "borra el recuerdo", "notes": "aprendizajes de la retro post-evento, con tope FIFO" },
-    { "action": "createReminder", "risk": "low", "reversible": "yes", "undoMechanism": "cancela el recordatorio pendiente" },
-    { "action": "scheduleMeeting", "risk": "low", "reversible": "yes", "undoMechanism": "borra la cita" },
-    { "action": "addScheduleItem", "risk": "low", "reversible": "yes", "undoMechanism": "borra el bloque del orden del día" },
-    { "action": "postTaskMessage", "risk": "low", "reversible": "yes", "undoMechanism": "borra el mensaje del chat interno" },
-    { "action": "toggleChecklistItem", "risk": "low", "reversible": "yes", "undoMechanism": "vuelve a marcar/desmarcar" },
-    { "action": "markNotificationsRead", "risk": "low", "reversible": "yes", "undoMechanism": "vuelve a marcar como no leídas" },
-
-    { "action": "createContact", "risk": "medium", "reversible": "with-effort", "notes": "riesgo de duplicado en la cartera" },
-    { "action": "createEvent", "risk": "medium", "reversible": "with-effort" },
-    { "action": "createEmailDraft", "risk": "medium", "reversible": "with-effort", "notes": "el borrador no sale de Gmail hasta que lo envía una persona" },
-    { "action": "setRsvp", "risk": "medium", "reversible": "with-effort", "notes": "los menús llegan a cocina" },
-    { "action": "setEventVendorStatus", "risk": "medium", "reversible": "with-effort" },
-
-    { "action": "createDocument", "risk": "high", "reversible": "no", "notes": "presupuestos y facturas: efecto fiscal (VeriFactu)" },
-    { "action": "sendDocument", "risk": "high", "reversible": "no", "notes": "email al cliente con documento fiscal adjunto" },
-    { "action": "registerPayment", "risk": "high", "reversible": "no", "notes": "dinero" },
-    { "action": "reconcileBankTransaction", "risk": "high", "reversible": "no", "notes": "dinero" },
-    { "action": "sendPaymentReminder", "risk": "high", "reversible": "no", "notes": "reclamación de cobro al cliente" },
-    { "action": "enrollLeadInSequence", "risk": "high", "reversible": "no", "notes": "mensajes automáticos en diferido al lead" },
-    { "action": "sendGallery", "risk": "high", "reversible": "no", "notes": "enlace de galería al cliente" },
-    { "action": "sendEmail", "risk": "high", "reversible": "no", "notes": "sale del Gmail del usuario, con su nombre" },
-    { "action": "replyToEmail", "risk": "high", "reversible": "no" },
-    { "action": "replyLeadConversation", "risk": "high", "reversible": "no", "notes": "habla en nombre de la organización" }
+    {
+      "action": "createTask",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "se borra la tarea"
+    },
+    {
+      "action": "updateTask",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "restaura el estado previo; el ejecutor limita qué campos puede tocar"
+    },
+    {
+      "action": "saveAgentMemory",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "borra el recuerdo",
+      "notes": "aprendizajes de la retro post-evento, con tope FIFO"
+    },
+    {
+      "action": "createReminder",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "cancela el recordatorio pendiente"
+    },
+    {
+      "action": "scheduleMeeting",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "borra la cita"
+    },
+    {
+      "action": "addScheduleItem",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "borra el bloque del orden del día"
+    },
+    {
+      "action": "postTaskMessage",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "borra el mensaje del chat interno"
+    },
+    {
+      "action": "toggleChecklistItem",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "vuelve a marcar/desmarcar"
+    },
+    {
+      "action": "markNotificationsRead",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "vuelve a marcar como no leídas"
+    },
+    {
+      "action": "createContact",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "notes": "riesgo de duplicado en la cartera"
+    },
+    {
+      "action": "createEvent",
+      "risk": "medium",
+      "reversible": "with-effort"
+    },
+    {
+      "action": "createEmailDraft",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "notes": "el borrador no sale de Gmail hasta que lo envía una persona"
+    },
+    {
+      "action": "setRsvp",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "notes": "los menús llegan a cocina"
+    },
+    {
+      "action": "setEventVendorStatus",
+      "risk": "medium",
+      "reversible": "with-effort"
+    },
+    {
+      "action": "createDocument",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "presupuestos y facturas: efecto fiscal (VeriFactu)"
+    },
+    {
+      "action": "sendDocument",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "email al cliente con documento fiscal adjunto"
+    },
+    {
+      "action": "registerPayment",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "dinero"
+    },
+    {
+      "action": "reconcileBankTransaction",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "dinero"
+    },
+    {
+      "action": "sendPaymentReminder",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "reclamación de cobro al cliente"
+    },
+    {
+      "action": "enrollLeadInSequence",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "mensajes automáticos en diferido al lead"
+    },
+    {
+      "action": "sendGallery",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "enlace de galería al cliente"
+    },
+    {
+      "action": "sendEmail",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "sale del Gmail del usuario, con su nombre"
+    },
+    {
+      "action": "replyToEmail",
+      "risk": "high",
+      "reversible": "no"
+    },
+    {
+      "action": "replyLeadConversation",
+      "risk": "high",
+      "reversible": "no",
+      "notes": "habla en nombre de la organización"
+    }
   ],
-
   "invariantCeiling": [
     {
       "action": "registerPayment",
       "reason": "Decisión de negocio, no riesgo calculado: SofIA no apunta dinero por su cuenta en ningún nivel, tampoco en V5."
     }
   ],
-
   "undoWindowDays": 7,
   "irreversibleActions": [
-    "sendDocument", "sendEmail", "replyToEmail", "sendPaymentReminder",
-    "sendGallery", "enrollLeadInSequence", "replyLeadConversation"
+    "sendDocument",
+    "sendEmail",
+    "replyToEmail",
+    "sendPaymentReminder",
+    "sendGallery",
+    "enrollLeadInSequence",
+    "replyLeadConversation"
   ],
-
   "auditRecord": {
     "fields": [
-      "acción y argumentos", "clase de riesgo", "marca de ejecución automática",
-      "fecha de ejecución", "datos de reversión", "quién deshizo", "cuándo se deshizo"
+      "acción y argumentos",
+      "clase de riesgo",
+      "marca de ejecución automática",
+      "fecha de ejecución",
+      "datos de reversión",
+      "quién deshizo",
+      "cuándo se deshizo"
     ],
     "location": "tabla proposed_actions (una fila por acción, aprobada o autoejecutada)",
     "retention": "vida del tenant",
-    "readableBy": ["owner", "admin", "manager", "staff"]
+    "readableBy": [
+      "owner",
+      "admin",
+      "manager",
+      "staff"
+    ]
   },
-
   "gates": {
     "locations": [
       "src/lib/ai/action-risk.ts → canAutoExecute(action, level)",
@@ -87,17 +216,43 @@
     ],
     "classificationTest": "src/__tests__/ai/action-risk.test.ts"
   },
-
   "descent": {
     "latency": "inmediata: el nivel se lee en cada ejecución, no hay cola que drenar",
     "workInFlight": "las misiones se pausan; las propuestas pendientes siguen visibles pero no se autoejecutan",
     "killSwitch": "bajar a V0 detiene toda actividad autónoma; en V4, pausa/cancelación de la misión"
   },
-
-  "conformsToProperties": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"],
-
+  "conformsToProperties": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7"
+  ],
   "deployedDistribution": {
-    "V0": 186,
-    "V2": 3
+    "V0": 157,
+    "V1": 1,
+    "V2": 1,
+    "V4": 1
+  },
+  "exercisedAutonomy": {
+    "asOf": "2026-08-11",
+    "note": "Granted level is not exercised level: the V4 tenant has run 0 missions; the autonomy actually exercised is V3's.",
+    "autonomousActionsCommitted": 14,
+    "byAction": {
+      "createTask": 7,
+      "updateTask": 7
+    },
+    "window": "2026-07-28 to 2026-08-10",
+    "undoExercised": 0,
+    "proposals": {
+      "total": 266,
+      "dismissed": 161,
+      "pending": 91,
+      "autoExecuted": 14,
+      "dismissalsWithRecordedReason": 0
+    },
+    "missionsRun": 0
   }
 }

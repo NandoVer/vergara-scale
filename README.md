@@ -191,9 +191,23 @@ de la Cloud Security Alliance (enero de 2026). Lo que aporta esta escala es la
 construcción **operativa**: la matriz nivel × riesgo con techo invariante, las
 siete propiedades y la Declaración de Autonomía.
 
-## Estado
+## Estado real (11 de agosto de 2026)
 
-**No hay datos de eficacia.** De 189 tenants del despliegue de Hubents, 186 están
-en V0 y 3 en V2; ninguno por encima. Eso dice que P4 funciona —nadie acaba con un
-agente autónomo por accidente— y no dice nada sobre si V3 mejora resultados. El
-paper lo declara así, y el protocolo para medirlo está en él.
+Leído de la base de datos de producción, no de la memoria:
+
+| Medida | Observado |
+|---|---|
+| Organizaciones | 160 · 157 en V0, 1 en V1, 1 en V2, **1 en V4** |
+| Agente en producción desde | 17 feb 2026 (268 conversaciones, 789 mensajes) |
+| Propuestas (jun–ago) | 266 · **161 descartadas (61 %)**, 91 pendientes, 14 auto-ejecutadas |
+| Acciones autónomas | 7 `createTask` + 7 `updateTask`, del 28 jul al 10 ago |
+| Deshacer usado | 0 de 14 |
+| Misiones en el tenant V4 | **0** |
+
+Tres lecturas: **P4 funciona** (157 de 160 en el valor por defecto); **un nivel
+concedido no es un nivel ejercido** (el tenant en V4 no ha corrido ninguna misión,
+su autonomía real es la de V3); y **el punto débil es la bandeja, no el ejecutor**
+(61 % de descartes y 91 pendientes, frente a cero reversiones de lo ejecutado).
+
+Con 14 acciones y dos semanas se puede hablar de mecanismo, no de eficacia: no
+distinguen «bien clasificado» de «nadie ha mirado».

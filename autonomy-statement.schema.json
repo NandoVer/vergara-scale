@@ -339,6 +339,66 @@
           "description": "Field carried on both audit records so the two trails can be reconciled."
         }
       }
+    },
+    "exercisedAutonomy": {
+      "type": "object",
+      "description": "Optional but strongly recommended: what the deployment actually does, as opposed to what it is configured to allow. A granted level is not an exercised one — report actions committed, not tenants configured.",
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "format": "date"
+        },
+        "autonomousActionsCommitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byAction": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "window": {
+          "type": "string"
+        },
+        "undoExercised": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missionsRun": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proposals": {
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dismissed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "autoExecuted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dismissalsWithRecordedReason": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   },
   "$defs": {
