@@ -12,7 +12,7 @@ type: dataset
 version: 1.0.0
 date-released: 2026-08-11
 license: CC-BY-4.0
-url: "https://fernandovergara.com/escala-vergara"
+url: "https://fernandovergara.com/escala-vergara/"
 repository-code: "https://github.com/NandoVer/vergara-scale"
 keywords:
   - AI agents
@@ -41,7 +41,7 @@ preferred-citation:
   license: CC-BY-4.0
   # Rellenar con el DOI de Zenodo (paso 1) y, si lo consigues, el de arXiv:
   # doi: "10.5281/zenodo.XXXXXXX"
-  url: "https://fernandovergara.com/escala-vergara"
+  url: "https://fernandovergara.com/escala-vergara/"
   authors:
     - family-names: Vergara
       given-names: Fernando

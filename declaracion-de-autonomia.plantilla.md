@@ -5,7 +5,7 @@
 > invalida la afirmación de nivel. Publícala donde un cliente pueda leerla sin
 > pedir permiso, y enlázala desde donde anuncies el nivel.
 >
-> Definición canónica: https://fernandovergara.com/escala-vergara
+> Definición canónica: https://fernandovergara.com/escala-vergara/
 > Cómo citar: DOI [rellenar]
 
 **Producto:** [nombre] · **Agente:** [nombre del agente]

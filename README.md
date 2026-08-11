@@ -8,7 +8,7 @@ producto que redacta un borrador y otro que presenta un documento fiscal sin
 revisión se venden con el mismo adjetivo. Esta escala convierte la autonomía en
 un nivel: enunciable, exigible en código y comprobable por el cliente.
 
-- **Definición canónica:** https://fernandovergara.com/escala-vergara
+- **Definición canónica:** https://fernandovergara.com/escala-vergara/
 - **Paper (preprint):** DOI [rellenar tras publicar en Zenodo]
 - **Autor:** Fernando Vergara · Hubents Tech S.L. · Koble
   · ORCID [0009-0000-7355-7107](https://orcid.org/0009-0000-7355-7107)
