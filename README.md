@@ -9,7 +9,7 @@ revisión se venden con el mismo adjetivo. Esta escala convierte la autonomía e
 un nivel: enunciable, exigible en código y comprobable por el cliente.
 
 - **Definición canónica:** https://fernandovergara.com/escala-vergara/
-- **Paper (preprint):** DOI [rellenar tras publicar en Zenodo]
+- **Paper (preprint):** DOI [10.5281/zenodo.21893261](https://doi.org/10.5281/zenodo.21893261)
 - **Autor:** Fernando Vergara · Hubents Tech S.L. · Koble
   · ORCID [0009-0000-7355-7107](https://orcid.org/0009-0000-7355-7107)
 - **Licencia:** [CC BY 4.0](LICENSE.md) — úsala libremente, cita la fuente
@@ -149,10 +149,10 @@ es el umbral, la ventana, el techo, el catálogo y el tope de autoservicio.
 ```bibtex
 @article{vergara2026scale,
   author = {Vergara, Fernando},
-  title  = {The Vergara Agentic Autonomy Scale (V0--V5): A Risk-Gated,
+  title  = {The Vergara Agentic Autonomy Scale (V0--V6): A Risk-Gated,
             Operational Standard for Agents Acting on Business Systems},
   year   = {2026},
-  doi    = {10.5281/zenodo.XXXXXXX}
+  doi    = {10.5281/zenodo.21893261}
 }
 ```
 

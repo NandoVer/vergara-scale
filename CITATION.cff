@@ -39,8 +39,7 @@ preferred-citation:
   year: 2026
   month: 8
   license: CC-BY-4.0
-  # Rellenar con el DOI de Zenodo (paso 1) y, si lo consigues, el de arXiv:
-  # doi: "10.5281/zenodo.XXXXXXX"
+  doi: "10.5281/zenodo.21893261"
   url: "https://fernandovergara.com/escala-vergara/"
   authors:
     - family-names: Vergara
