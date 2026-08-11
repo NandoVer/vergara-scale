@@ -10,7 +10,7 @@
 
 **Producto:** [nombre] · **Agente:** [nombre del agente]
 **Versión de esta declaración:** [1.0] · **Fecha:** [AAAA-MM-DD]
-**Escala:** VAAS v1.0 (V0–V5)
+**Escala:** VAAS v1.0 (V0–V6)
 
 ---
 
@@ -85,6 +85,19 @@ Acciones que exigen un humano **en todos los niveles**, incluido el máximo:
 - Bajar de nivel surte efecto: **[al momento]**.
 - Qué pasa con el trabajo en vuelo: [descripción].
 - Kill switch: [qué es y quién lo acciona].
+
+---
+
+### Solo si declaras V6 (federado): con quién y bajo qué reglas
+
+| Contraparte | URL de su Declaración |
+|---|---|
+| [nombre] | [url legible por máquina] |
+
+- Identificador de correlación compartido para cruzar auditorías: `[campo]`
+- Confirmo que la autoridad efectiva se resuelve como **intersección** de ambos
+  catálogos, el techo como **unión** de ambos techos, y la ventana de deshacer
+  como la **más corta** de las dos.
 
 ---
 

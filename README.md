@@ -16,7 +16,7 @@ un nivel: enunciable, exigible en código y comprobable por el cliente.
 
 ---
 
-## Los seis niveles
+## Los siete niveles
 
 Cada nivel incluye los anteriores. Se ordenan por **el mínimo incremento de
 autoridad concedida**, no por lo sofisticado que parezca el comportamiento.
@@ -29,10 +29,53 @@ autoridad concedida**, no por lo sofisticado que parezca el comportamiento.
 | **V3** | Autopiloto | El derecho a **ejecutar** lo de riesgo bajo, auditado y con deshacer durante la ventana declarada. |
 | **V4** | Gestor | El derecho a **encadenar** esas ejecuciones hacia un objetivo, con topes y escalado bloqueante. |
 | **V5** | Multiagente | El derecho a **delegar** en otros agentes bajo un coordinador, heredando todos los techos. |
+| **V6** | Federado | No es más de lo mismo: el derecho a actuar **entre organizaciones**, bajo reglas de composición explícitas. Mueve un tercer eje, no sube un escalón. |
 
 Solo dos transiciones importan de verdad: **V2 → V3** es la única que cambia
 quién comete la escritura, y **V3 → V4** no elimina la decisión humana sino su
 *punto*.
+
+**V5 y V6 están especificados y reservados**: su semántica está definida pero no
+se ha ejercitado en producción, así que hoy nadie puede declararse conforme a
+ellos. Se especifican por la misma razón por la que SAE J3016 definió el nivel 5
+años antes de que existiera un coche que pudiera reclamarlo: una escala es
+normativa, y el nivel que todavía no existe es el que dice hacia dónde se
+construye.
+
+### V6: el caso entre organizaciones
+
+V0–V5 comparten un supuesto tan básico que es fácil no verlo: hay **un solo
+dominio de autoridad** —un titular fija el nivel, una Declaración define el
+catálogo, un techo, una ventana de deshacer, un registro de auditoría—. Dos
+organizaciones cuyos agentes se coordinan son **dos dominios**, y eso rompe tres
+cosas a la vez: la autoridad ya no la fija una sola Declaración, el deshacer deja
+de ser local (revertir lo que tu agente comprometió en el sistema del otro exige
+su cooperación) y la auditoría se parte en dos registros.
+
+Por eso no cabe en V5: V5 delega en subagentes que **heredan** su techo; V6
+negocia con un agente cuyo techo **no controla**.
+
+Y es posible justamente porque la Declaración existe: en los criterios de riesgo,
+toda comunicación que sale de la organización es de riesgo alto **porque el otro
+lado es opaco**. Entre dos agentes que publican su Declaración legible por
+máquina, esa opacidad desaparece. Ahí la Declaración deja de ser un documento y
+pasa a ser un **protocolo**: sin ella, V6 no está disponible.
+
+**Reglas de composición** (resolución conservadora):
+
+1. **La autoridad efectiva es la intersección.** Solo se ejecuta sin humano lo que
+   ambas Declaraciones clasifican como riesgo bajo y ambas partes están en nivel ≥ 3.
+2. **El techo efectivo es la unión.** Si una acción está en el techo invariante de
+   cualquiera de las dos partes, exige humano, la proponga quien la proponga.
+3. **La ventana de deshacer efectiva es la más corta de las dos**, y lo reversible
+   en un solo lado se trata como irreversible.
+4. **La auditoría es bilateral.** Cada parte registra lo que comprometió su agente,
+   con un identificador de correlación compartido para poder cruzar los registros.
+5. **El descenso es unilateral e inmediato.** Que cualquiera baje de nivel corta la
+   interacción al momento, sin negociación ni periodo de drenaje.
+
+V6 no concede ninguna autoridad que las partes no tuvieran por separado: concede
+el derecho a ejercer la intersección **sin un humano de correo entre las dos**.
 
 ## El nivel nunca basta por sí solo
 
@@ -115,6 +158,29 @@ es el umbral, la ventana, el techo, el catálogo y el tope de autoservicio.
 
 También en [`CITATION.cff`](CITATION.cff) — GitHub lo convierte en el botón
 «Cite this repository».
+
+## El proceso internacional
+
+**La ONU no legisla sobre IA**, y esta escala no pretende lo contrario. Lo que
+existe es un mecanismo de evaluación compartida: la resolución **A/RES/79/325**
+(26 de agosto de 2025) creó el *Independent International Scientific Panel on AI*
+—40 miembros nombrados en febrero de 2026— y el *Global Dialogue on AI
+Governance*, cuya primera sesión se celebró en Ginebra el 6 y 7 de julio de 2026.
+El mandato del Panel es evaluación científica con informe anual.
+
+Ese mandato tiene el mismo problema de medición del que parte esta escala: una
+evaluación de cuánta autonomía se está desplegando no se puede montar con
+autodescripciones de proveedores, porque «autónomo» no es una cantidad comparable
+entre productos ni jurisdicciones. Lo que un proceso así sí puede consumir es una
+unidad. Tres propiedades cuentan a esa altura:
+
+- **Interopera sin armonizar leyes:** la Declaración se publica bajo el AI Act,
+  bajo un marco estadounidense o bajo ninguno, y los diez campos siguen siendo
+  comparables.
+- **Separa autonomía de capacidad:** qué puede hacer un modelo y qué se le permite
+  comprometer sin humano son preguntas distintas.
+- **Es auditable en lo pequeño:** P7 pone el límite en código y bajo test, así que
+  la conformidad se examina acción por acción.
 
 ## Antecedentes
 

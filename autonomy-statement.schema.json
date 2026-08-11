@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fernandovergara.com/escala-vergara/autonomy-statement.schema.json",
   "title": "VAAS Autonomy Statement",
-  "description": "Machine-readable Autonomy Statement for the Vergara Agentic Autonomy Scale (VAAS) v1.0. Ten required fields; a statement missing any of them does not support a level claim. Spec: https://fernandovergara.com/escala-vergara",
+  "description": "Machine-readable Autonomy Statement for the Vergara Agentic Autonomy Scale (VAAS) v1.0 (levels V0–V6). Ten required fields; a statement missing any of them does not support a level claim. Spec: https://fernandovergara.com/escala-vergara",
   "type": "object",
   "required": [
     "scale",
@@ -30,20 +30,39 @@
     },
     "product": {
       "type": "object",
-      "required": ["name", "agentName", "url"],
+      "required": [
+        "name",
+        "agentName",
+        "url"
+      ],
       "properties": {
-        "name": { "type": "string" },
-        "agentName": { "type": "string" },
-        "url": { "type": "string", "format": "uri" }
+        "name": {
+          "type": "string"
+        },
+        "agentName": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
       }
     },
-    "statementVersion": { "type": "string" },
-    "date": { "type": "string", "format": "date" },
-
-    "maxLevelOffered": { "$ref": "#/$defs/level" },
+    "statementVersion": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "maxLevelOffered": {
+      "$ref": "#/$defs/level"
+    },
     "vendorReservedLevels": {
       "type": "array",
-      "items": { "$ref": "#/$defs/level" },
+      "items": {
+        "$ref": "#/$defs/level"
+      },
       "description": "Levels the customer cannot self-serve. Must be visibly marked as such in the UI (P6)."
     },
     "defaultLevel": {
@@ -52,68 +71,130 @@
     },
     "whoMayChange": {
       "type": "object",
-      "required": ["roles", "vendorMayChangeUnilaterally"],
+      "required": [
+        "roles",
+        "vendorMayChangeUnilaterally"
+      ],
       "properties": {
-        "roles": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "vendorMayChangeUnilaterally": { "type": "boolean" },
-        "notes": { "type": "string" }
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "vendorMayChangeUnilaterally": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     },
-
     "riskCriteria": {
       "type": "object",
-      "required": ["low", "medium", "high", "uncataloguedAction"],
+      "required": [
+        "low",
+        "medium",
+        "high",
+        "uncataloguedAction"
+      ],
       "properties": {
-        "low": { "type": "string" },
-        "medium": { "type": "string" },
-        "high": { "type": "string" },
+        "low": {
+          "type": "string"
+        },
+        "medium": {
+          "type": "string"
+        },
+        "high": {
+          "type": "string"
+        },
         "uncataloguedAction": {
           "const": "high",
           "description": "P4: fail-closed classification."
         }
       }
     },
-
     "actionCatalogue": {
       "type": "array",
       "minItems": 1,
       "description": "Every write action the agent can perform. The field that gives the level meaning.",
       "items": {
         "type": "object",
-        "required": ["action", "risk", "reversible"],
+        "required": [
+          "action",
+          "risk",
+          "reversible"
+        ],
         "properties": {
-          "action": { "type": "string" },
-          "risk": { "enum": ["low", "medium", "high"] },
-          "reversible": { "enum": ["yes", "with-effort", "no"] },
-          "undoMechanism": { "type": "string" },
-          "notes": { "type": "string" }
+          "action": {
+            "type": "string"
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "reversible": {
+            "enum": [
+              "yes",
+              "with-effort",
+              "no"
+            ]
+          },
+          "undoMechanism": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
         },
         "allOf": [
           {
-            "if": { "properties": { "risk": { "const": "low" } }, "required": ["risk"] },
+            "if": {
+              "properties": {
+                "risk": {
+                  "const": "low"
+                }
+              },
+              "required": [
+                "risk"
+              ]
+            },
             "then": {
-              "properties": { "reversible": { "const": "yes" } },
+              "properties": {
+                "reversible": {
+                  "const": "yes"
+                }
+              },
               "description": "P3: an action that cannot describe its own reversal cannot be classified low."
             }
           }
         ]
       }
     },
-
     "invariantCeiling": {
       "type": "array",
       "minItems": 1,
       "description": "P2: actions requiring a human at EVERY level, including the highest. Must be non-empty.",
       "items": {
         "type": "object",
-        "required": ["action", "reason"],
+        "required": [
+          "action",
+          "reason"
+        ],
         "properties": {
-          "action": { "type": "string" },
-          "reason": { "type": "string" }
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
         }
       }
     },
-
     "undoWindowDays": {
       "type": "integer",
       "minimum": 1,
@@ -121,65 +202,151 @@
     },
     "irreversibleActions": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Actions explicitly declared as not covered by the undo window."
     },
-
     "auditRecord": {
       "type": "object",
-      "required": ["fields", "location", "retention", "readableBy"],
+      "required": [
+        "fields",
+        "location",
+        "retention",
+        "readableBy"
+      ],
       "properties": {
-        "fields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "location": { "type": "string" },
-        "retention": { "type": "string" },
-        "readableBy": { "type": "array", "items": { "type": "string" } }
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "location": {
+          "type": "string"
+        },
+        "retention": {
+          "type": "string"
+        },
+        "readableBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-
     "gates": {
       "type": "object",
-      "required": ["locations", "classificationTest"],
+      "required": [
+        "locations",
+        "classificationTest"
+      ],
       "description": "P7: gates live in code, under regression test — not in a prompt.",
       "properties": {
-        "locations": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-        "classificationTest": { "type": "string" },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "classificationTest": {
+          "type": "string"
+        },
         "ladderVsGatesTest": {
           "type": "string",
           "description": "P6: test asserting this document against the same constants the gates use."
         }
       }
     },
-
     "descent": {
       "type": "object",
-      "required": ["latency", "workInFlight", "killSwitch"],
+      "required": [
+        "latency",
+        "workInFlight",
+        "killSwitch"
+      ],
       "properties": {
-        "latency": { "type": "string", "description": "P5: lowering a level must bind immediately." },
-        "workInFlight": { "type": "string" },
-        "killSwitch": { "type": "string" }
+        "latency": {
+          "type": "string",
+          "description": "P5: lowering a level must bind immediately."
+        },
+        "workInFlight": {
+          "type": "string"
+        },
+        "killSwitch": {
+          "type": "string"
+        }
       }
     },
-
     "conformsToProperties": {
       "type": "array",
       "description": "Properties the product claims to satisfy. All seven are required for a conformance claim.",
-      "items": { "enum": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"] },
+      "items": {
+        "enum": [
+          "P1",
+          "P2",
+          "P3",
+          "P4",
+          "P5",
+          "P6",
+          "P7"
+        ]
+      },
       "uniqueItems": true
     },
-
     "deployedDistribution": {
       "type": "object",
       "description": "Optional but recommended: how many customers actually run at each level.",
-      "additionalProperties": { "type": "integer", "minimum": 0 }
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "federation": {
+      "type": "object",
+      "description": "Required when maxLevelOffered is 6. Federated interactions resolve conservatively: effective authority is the intersection of both catalogues, the effective ceiling is the union of both ceilings, the effective undo window is the shorter of the two, audit is bilateral, and either party may end the interaction unilaterally and immediately.",
+      "required": [
+        "counterparties",
+        "correlationIdField"
+      ],
+      "properties": {
+        "counterparties": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "statementUrl"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "statementUrl": {
+                "type": "string",
+                "format": "uri",
+                "description": "Machine-readable Autonomy Statement of the counterparty. Without it, V6 is not available."
+              }
+            }
+          }
+        },
+        "correlationIdField": {
+          "type": "string",
+          "description": "Field carried on both audit records so the two trails can be reconciled."
+        }
+      }
     }
   },
-
   "$defs": {
     "level": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 5,
-      "description": "V0 Responder · V1 Briefer · V2 Proposer · V3 Bounded executor · V4 Mission manager · V5 Orchestrator"
+      "maximum": 6,
+      "description": "V0 Responder · V1 Briefer · V2 Proposer · V3 Bounded executor · V4 Mission manager · V5 Orchestrator · V6 Federated (inter-organisational)"
     }
   }
 }
