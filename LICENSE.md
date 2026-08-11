@@ -24,12 +24,9 @@ Schema y esta documentación— se publica bajo
 No hay restricciones adicionales: no puedes aplicar términos legales ni medidas
 tecnológicas que limiten legalmente lo que la licencia permite.
 
-Texto legal completo: <https://creativecommons.org/licenses/by/4.0/legalcode.es>
+Texto legal completo: [`LICENSE`](LICENSE) (versión oficial en inglés) ·
+también en <https://creativecommons.org/licenses/by/4.0/legalcode.es>
 Resumen: <https://creativecommons.org/licenses/by/4.0/deed.es>
-
-> **Nota para publicar el repositorio:** para que GitHub detecte la licencia
-> automáticamente, guarda además el texto legal completo (el de la URL de
-> arriba) en un archivo `LICENSE` sin extensión, junto a este.
 
 ---
 
