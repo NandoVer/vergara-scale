@@ -1,0 +1,84 @@
+{
+  "$schema": "../autonomy-statement.schema.json",
+  "scale": "VAAS-1.0",
+  "product": {
+    "name": "Koble",
+    "agentName": "KobIA",
+    "url": "https://app.koble.es"
+  },
+  "statementVersion": "1.0",
+  "date": "2026-08-11",
+
+  "maxLevelOffered": 4,
+  "vendorReservedLevels": [4],
+  "defaultLevel": 0,
+  "whoMayChange": {
+    "roles": ["admin del tenant"],
+    "vendorMayChangeUnilaterally": false,
+    "notes": "Autoservicio hasta V3. V4 lo concede el equipo de Koble desde superadmin, y la server action devuelve el motivo en texto cuando se pide de más."
+  },
+
+  "riskCriteria": {
+    "low": "Interno, del todo reversible, sin efecto contable ni legal.",
+    "medium": "Interno pero consecuente para el embudo y los informes: cambia estado que ve todo el equipo. Reversible con esfuerzo.",
+    "high": "Dinero, documentos con efecto fiscal, y cualquier comunicación que salga de la organización.",
+    "uncataloguedAction": "high"
+  },
+
+  "actionCatalogue": [
+    { "action": "createTask", "risk": "low", "reversible": "yes", "undoMechanism": "se borra la tarea" },
+    { "action": "updateContact", "risk": "low", "reversible": "yes", "undoMechanism": "restaura los campos previos" },
+    { "action": "addTag", "risk": "low", "reversible": "yes", "undoMechanism": "quita la etiqueta" },
+    { "action": "scheduleFollowup", "risk": "low", "reversible": "yes", "undoMechanism": "cancela el seguimiento" },
+    { "action": "saveAgentMemory", "risk": "low", "reversible": "yes", "undoMechanism": "borra el recuerdo" },
+
+    { "action": "createContact", "risk": "medium", "reversible": "with-effort", "notes": "riesgo de duplicado" },
+    { "action": "moveConversationStage", "risk": "medium", "reversible": "with-effort", "notes": "mueve etapa en el embudo y altera los informes" },
+    { "action": "updateConversationStatus", "risk": "medium", "reversible": "with-effort" },
+
+    { "action": "createDocument", "risk": "high", "reversible": "no", "notes": "efecto fiscal" },
+    { "action": "registerPayment", "risk": "high", "reversible": "no", "notes": "dinero" },
+    { "action": "reconcileBankTransaction", "risk": "high", "reversible": "no", "notes": "dinero" },
+    { "action": "sendPaymentReminder", "risk": "high", "reversible": "no", "notes": "comunicación externa al cliente" }
+  ],
+
+  "invariantCeiling": [
+    { "action": "createDocument", "reason": "Documento con efecto fiscal: siempre con un humano delante." },
+    { "action": "registerPayment", "reason": "Dinero." },
+    { "action": "reconcileBankTransaction", "reason": "Dinero." },
+    { "action": "sendPaymentReminder", "reason": "Reclamar un cobro en nombre de la empresa no se automatiza." }
+  ],
+
+  "undoWindowDays": 7,
+  "irreversibleActions": ["sendPaymentReminder"],
+
+  "auditRecord": {
+    "fields": [
+      "acción y argumentos", "clase de riesgo", "marca de ejecución automática",
+      "fecha de ejecución", "datos de reversión", "quién deshizo", "cuándo se deshizo"
+    ],
+    "location": "tabla proposed_actions",
+    "retention": "vida del tenant",
+    "readableBy": ["owner", "admin", "manager", "staff"]
+  },
+
+  "gates": {
+    "locations": [
+      "src/lib/ai/action-risk.ts → canAutoExecute(action, level)",
+      "cron kobia-daily-briefing → BRIEFING_MIN_LEVEL",
+      "cron kobia-proposals → PROPOSALS_MIN_LEVEL",
+      "cron kobia-missions → MISSION_MIN_LEVEL",
+      "server action de autonomía → canTenantSelfSetLevel()"
+    ],
+    "classificationTest": "src/lib/ai/action-risk.test.ts",
+    "ladderVsGatesTest": "src/lib/ai/autonomy.test.ts — ata los textos publicados a las constantes de los gates (añadido el 11 ago 2026 tras detectar que N1 prometía propuestas que su gate no permitía)"
+  },
+
+  "descent": {
+    "latency": "inmediata: el nivel se lee en cada ejecución",
+    "workInFlight": "las misiones se pausan; las propuestas pendientes dejan de autoejecutarse",
+    "killSwitch": "bajar a V0; pausa/cancelación por misión"
+  },
+
+  "conformsToProperties": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]
+}

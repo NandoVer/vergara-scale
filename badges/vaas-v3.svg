@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="20" role="img" aria-label="VAAS: V3">
+  <title>VAAS: V3</title>
+  <linearGradient id="s" x2="0" y2="100%">
+    <stop offset="0" stop-color="#fff" stop-opacity=".08"/>
+    <stop offset="1" stop-opacity=".08"/>
+  </linearGradient>
+  <clipPath id="r"><rect width="84" height="20" rx="3" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="51" height="20" fill="#2A2F3A"/>
+    <rect x="51" width="33" height="20" fill="#1D46C7"/>
+    <rect width="84" height="20" fill="url(#s)"/>
+  </g>
+  <g fill="#fff" text-anchor="middle"
+     font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="11">
+    <text x="25.5" y="14" fill="#000" fill-opacity=".25">VAAS</text>
+    <text x="25.5" y="13">VAAS</text>
+    <text x="67.5" y="14" fill="#000" fill-opacity=".25" font-weight="bold">V3</text>
+    <text x="67.5" y="13" font-weight="bold">V3</text>
+  </g>
+</svg>

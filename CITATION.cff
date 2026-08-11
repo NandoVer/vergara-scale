@@ -1,0 +1,50 @@
+cff-version: 1.2.0
+message: >-
+  If you use the Vergara Agentic Autonomy Scale — its levels, risk classes, conformance
+  properties or Autonomy Statement — please cite the paper below.
+title: "The Vergara Agentic Autonomy Scale (V0–V5): reference kit"
+abstract: >-
+  Reference kit for the Vergara Agentic Autonomy Scale (VAAS): an operational, risk-gated scale of
+  autonomy for AI agents acting on business systems. Contains the Autonomy
+  Statement template and JSON Schema, the conformance properties, the name
+  policy and two real declarations from production systems.
+type: dataset
+version: 1.0.0
+date-released: 2026-08-11
+license: CC-BY-4.0
+url: "https://fernandovergara.com/escala-vergara"
+repository-code: "https://github.com/NandoVer/vergara-scale"
+keywords:
+  - AI agents
+  - agentic autonomy
+  - agent autonomy
+  - levels of autonomy
+  - human oversight
+  - AI governance
+  - risk-gated execution
+  - reversibility
+  - multi-tenant SaaS
+authors:
+  - family-names: Vergara
+    given-names: Fernando
+    email: hello@fernandovergara.com
+    affiliation: "Hubents Tech S.L."
+    orcid: "https://orcid.org/0009-0000-7355-7107"
+
+preferred-citation:
+  type: article
+  title: >-
+    The Vergara Agentic Autonomy Scale (V0–V5): A Risk-Gated, Operational
+    Standard for Agents Acting on Business Systems
+  year: 2026
+  month: 8
+  license: CC-BY-4.0
+  # Rellenar con el DOI de Zenodo (paso 1) y, si lo consigues, el de arXiv:
+  # doi: "10.5281/zenodo.XXXXXXX"
+  url: "https://fernandovergara.com/escala-vergara"
+  authors:
+    - family-names: Vergara
+      given-names: Fernando
+      email: hello@fernandovergara.com
+      affiliation: "Hubents Tech S.L."
+      orcid: "https://orcid.org/0009-0000-7355-7107"
