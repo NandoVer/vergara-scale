@@ -308,5 +308,24 @@
     "V1": 1,
     "V2": 1,
     "V4": 1
+  },
+  "exercisedAutonomy": {
+    "asOf": "2026-08-12",
+    "autonomousActionsCommitted": 14,
+    "byAction": {
+      "updateTask": 7,
+      "createTask": 7
+    },
+    "window": "2026-07-28 to 2026-08-10",
+    "undoExercised": 0,
+    "missionsRun": 0,
+    "proposals": {
+      "total": 270,
+      "dismissed": 161,
+      "pending": 95,
+      "autoExecuted": 14,
+      "dismissalsWithRecordedReason": 0
+    },
+    "note": "Un nivel concedido no es un nivel ejercido: esto es lo que SofIA ha comprometido de verdad, no lo que la configuración permite."
   }
 }
