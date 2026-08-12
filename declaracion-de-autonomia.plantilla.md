@@ -6,7 +6,7 @@
 > pedir permiso, y enlázala desde donde anuncies el nivel.
 >
 > Definición canónica: https://fernandovergara.com/escala-vergara/
-> Cómo citar: DOI 10.5281/zenodo.21893261
+> Cómo citar: DOI 10.5281/zenodo.21893260
 
 **Producto:** [nombre] · **Agente:** [nombre del agente]
 **Versión de esta declaración:** [1.0] · **Fecha:** [AAAA-MM-DD]

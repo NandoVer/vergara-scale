@@ -23,6 +23,21 @@
     "conformsToProperties"
   ],
   "additionalProperties": true,
+  "if": {
+    "properties": {
+      "maxLevelOffered": {
+        "const": 6
+      }
+    },
+    "required": [
+      "maxLevelOffered"
+    ]
+  },
+  "then": {
+    "required": [
+      "federation"
+    ]
+  },
   "properties": {
     "scale": {
       "const": "VAAS-1.0",
@@ -169,6 +184,9 @@
                   "const": "yes"
                 }
               },
+              "required": [
+                "undoMechanism"
+              ],
               "description": "P3: an action that cannot describe its own reversal cannot be classified low."
             }
           }
@@ -284,6 +302,7 @@
     "conformsToProperties": {
       "type": "array",
       "description": "Properties the product claims to satisfy. All seven are required for a conformance claim.",
+      "minItems": 7,
       "items": {
         "enum": [
           "P1",

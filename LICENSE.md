@@ -1,6 +1,6 @@
 # Licencia
 
-**Escala Vergara de Autonomía Agéntica (VAAS) — V0–V5**
+**Escala Vergara de Autonomía Agéntica (VAAS) — V0–V6**
 © 2026 Fernando Vergara
 
 Este trabajo —el paper, la escala, las tres clases de riesgo, las siete

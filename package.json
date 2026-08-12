@@ -1,0 +1,49 @@
+{
+  "name": "vergara-scale",
+  "version": "1.0.0",
+  "description": "Vergara Agentic Autonomy Scale (VAAS) v1.0 — reference implementation. Risk-gated autonomy levels (V0–V6) for AI agents acting on business systems: gate, validator, Autonomy Statement tooling and V6 federation. Single file, zero dependencies.",
+  "type": "module",
+  "main": "vaas.mjs",
+  "exports": "./vaas.mjs",
+  "bin": {
+    "vaas": "./vaas.mjs"
+  },
+  "files": [
+    "vaas.mjs",
+    "autonomy-statement.schema.json",
+    "declaracion-de-autonomia.plantilla.md",
+    "README.md",
+    "LICENSE",
+    "LICENSE.md",
+    "NAME-POLICY.md",
+    "CITATION.cff"
+  ],
+  "scripts": {
+    "test": "node vaas.mjs selftest"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "ai-agents",
+    "agentic-autonomy",
+    "autonomy-levels",
+    "ai-governance",
+    "human-oversight",
+    "risk-gating",
+    "vaas",
+    "vergara-scale",
+    "autonomy-statement"
+  ],
+  "author": "Fernando Vergara (https://fernandovergara.com)",
+  "license": "CC-BY-4.0",
+  "homepage": "https://fernandovergara.com/escala-vergara/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NandoVer/vergara-scale.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NandoVer/vergara-scale/issues"
+  },
+  "funding": "https://github.com/sponsors/NandoVer"
+}

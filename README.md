@@ -1,4 +1,4 @@
-# Escala Vergara de Autonomía Agéntica (V0–V5)
+# Escala Vergara de Autonomía Agéntica (V0–V6)
 
 *Vergara Agentic Autonomy Scale (VAAS) · v1.0 · 11 de agosto de 2026*
 
@@ -83,7 +83,7 @@ La decisión no la toma el nivel: la toma la matriz **nivel × clase de riesgo d
 la acción**, con un techo que ningún nivel supera.
 
 ```
-si la acción está en el techo invariante  → humano   (en cualquier nivel, V5 incluido)
+si la acción está en el techo invariante  → humano   (en cualquier nivel, V5 y V6 incluidos)
 si el riesgo es alto                      → humano
 si el riesgo es bajo y nivel ≥ 3          → ejecuta, auditado y con deshacer
 en cualquier otro caso                    → propuesta a la bandeja
@@ -108,12 +108,47 @@ visibilidad ante terceros.
 | **P6** | **Legibilidad para el titular** — el nivel lo fija el cliente, en lenguaje de negocio; lo reservado se marca. |
 | **P7** | **Cumplimiento en código** — gates y clases de riesgo en la lógica del programa, con test. No en el prompt. |
 
+## Implémentalo en cinco minutos
+
+Todo el estándar cabe en **un fichero ejecutable, sin dependencias**:
+[`vaas.mjs`](vaas.mjs) (Node ≥ 18). Descárgalo y ya tienes el gate, el
+validador, la matriz, la Declaración en dos formatos, el badge y la
+composición federada de V6:
+
+```bash
+curl -O https://fernandovergara.com/escala-vergara/vaas.mjs
+
+node vaas.mjs init                        # crea tu autonomy-statement.json
+node vaas.mjs validate statement.json     # schema + coherencia P1–P7
+node vaas.mjs matrix   statement.json     # la matriz nivel × riesgo, acción a acción
+node vaas.mjs render   statement.json     # la Declaración en Markdown, lista para publicar
+node vaas.mjs selftest                    # 74 comprobaciones embebidas (P7)
+```
+
+Y en tu código, el gate es una función:
+
+```js
+import { createGate } from './vaas.mjs';
+
+const gate = createGate(statement);       // lanza si la Declaración no valida
+gate.decide('createTask', 3);             // → { outcome: 'execute', obligations: [...] }
+gate.decide('sendEmail', 5);              // → { outcome: 'human', rule: 'high-risk' }
+gate.onFailure('createTask');             // → propuesta pendiente, nunca silencio (P4)
+```
+
+El módulo falla cerrado (P4): acción no catalogada = riesgo alto, nivel
+inválido = V0, esqueleto con campos sin rellenar = no valida. El CLI habla
+español e inglés (`--lang`), y `--json` lo hace usable en CI. Es CC BY 4.0,
+como todo el kit: úsalo, adáptalo, tradúcelo.
+
 ## Cómo declarar conformidad
 
 1. Cumple **P1–P7** para el nivel que vas a declarar.
 2. Rellena la [plantilla de Declaración de Autonomía](declaracion-de-autonomia.plantilla.md)
    —los diez campos, ninguno en blanco— o su versión legible por máquina
-   ([`autonomy-statement.schema.json`](autonomy-statement.schema.json)).
+   ([`autonomy-statement.schema.json`](autonomy-statement.schema.json)):
+   `node vaas.mjs init` te da el esqueleto y `node vaas.mjs validate` te dice
+   qué falta.
 3. Publícala donde un cliente pueda leerla sin pedir permiso, enlaza la
    definición canónica y cita el paper.
 4. Opcional: usa el badge.
@@ -134,15 +169,33 @@ construyó, validadas contra el schema:
 | | [Hubents · SofIA](examples/hubents-autonomy-statement.json) | [Koble · KobIA](examples/koble-autonomy-statement.json) |
 |---|---|---|
 | Dominio | Gestión de eventos | Operación de agencia / CRM |
-| Niveles | V0–V5 (V5 reservado) | V0–V4 (V4 reservado) |
-| Acciones clasificadas | 24 · 9 bajo / 5 medio / 10 alto | 12 · 5 / 3 / 4 |
-| Techo invariante | 1 acción | 4 acciones |
+| Niveles | V0–V4 (V5–V6 reservados) | V0–V4 (V5–V6 reservados) |
+| Acciones clasificadas | 29 · 13 bajo / 6 medio / 10 alto | 21 · 11 / 5 / 5 |
+| Techo invariante | 10 acciones | 5 acciones |
 | Ventana de deshacer | 7 días | 7 días |
+
+Los ficheros de `examples/` son instantáneas; la versión al día la sirve cada
+producto, generada desde las mismas constantes que usan sus gates (P6 aplicado
+al propio documento): [app.hubents.com/autonomy-statement.json](https://app.hubents.com/autonomy-statement.json)
+· [app.koble.es/autonomy-statement.json](https://app.koble.es/autonomy-statement.json).
 
 Difieren en **todos los parámetros libres** y coinciden en **todos los fijos**:
 esa es la forma que deben tener dos sistemas conformes. Lo fijo es la semántica
 de los niveles, las clases de riesgo, P1–P7 y la regla nivel × riesgo; lo libre
 es el umbral, la ventana, el techo, el catálogo y el tope de autoservicio.
+
+## Apoya el estándar
+
+La escala, el kit y el módulo son gratis y lo seguirán siendo (CC BY 4.0).
+Si los usas en producción, hay tres formas de devolver algo, por orden de
+valor:
+
+1. **Publica tu Declaración de Autonomía** y enlázala aquí con un PR: cada
+   declaración real hace la unidad más comparable.
+2. **Cita el paper** (DOI [10.5281/zenodo.21893260](https://doi.org/10.5281/zenodo.21893260))
+   y pon una ⭐ al repo.
+3. **Dona** — [GitHub Sponsors](https://github.com/sponsors/NandoVer) — si el
+   módulo te ha ahorrado el trabajo de construir esto tú.
 
 ## Cómo citar
 
