@@ -1,44 +1,44 @@
-# Licencia
+# Licence
 
-**Escala Vergara de Autonomía Agéntica (VAAS) — V0–V6**
+**The Vergara Agentic Autonomy Scale (VAAS) — V0–V6**
 © 2026 Fernando Vergara
 
-Este trabajo —el paper, la escala, las tres clases de riesgo, las siete
-propiedades de conformidad, la plantilla de Declaración de Autonomía, su JSON
-Schema y esta documentación— se publica bajo
+This work — the paper, the scale, the three risk classes, the seven conformance
+properties, the Autonomy Statement template, its JSON Schema and this
+documentation — is published under
 
-## Creative Commons Reconocimiento 4.0 Internacional (CC BY 4.0)
+## Creative Commons Attribution 4.0 International (CC BY 4.0)
 
-**Eres libre de:**
+**You are free to:**
 
-- **Compartir** — copiar y redistribuir el material en cualquier medio o formato.
-- **Adaptar** — remezclar, transformar y construir a partir del material, para
-  cualquier finalidad, incluso comercial.
+- **Share** — copy and redistribute the material in any medium or format.
+- **Adapt** — remix, transform and build upon the material, for any purpose, even
+  commercially.
 
-**Bajo la condición de:**
+**Under the following term:**
 
-- **Reconocimiento** — debes dar crédito de manera adecuada, indicar si has
-  hecho cambios, y enlazar a la licencia. La forma de citar está en
-  [`CITATION.cff`](CITATION.cff) y [`CITATION.bib`](CITATION.bib).
+- **Attribution** — you must give appropriate credit, indicate if changes were
+  made, and link to the licence. How to cite is in [`CITATION.cff`](CITATION.cff)
+  and [`CITATION.bib`](CITATION.bib).
 
-No hay restricciones adicionales: no puedes aplicar términos legales ni medidas
-tecnológicas que limiten legalmente lo que la licencia permite.
+No additional restrictions: you may not apply legal terms or technological
+measures that legally restrict what the licence permits.
 
-Texto legal completo: [`LICENSE`](LICENSE) (versión oficial en inglés) ·
-también en <https://creativecommons.org/licenses/by/4.0/legalcode.es>
-Resumen: <https://creativecommons.org/licenses/by/4.0/deed.es>
+Full legal text: [`LICENSE`](LICENSE) (official English version) ·
+also at <https://creativecommons.org/licenses/by/4.0/legalcode>
+Summary: <https://creativecommons.org/licenses/by/4.0/deed.en>
 
 ---
 
-## Qué cubre y qué no
+## What it covers and what it does not
 
-La licencia cubre **este texto y estas tablas**. No cubre —porque no puede— la
-idea de que la autonomía admite niveles, que es anterior a este trabajo y se
-cita como tal (Sheridan y Verplank 1978, SAE J3016, Feng et al. 2025, Cloud
+The licence covers **this text and these tables**. It does not cover — because it
+cannot — the idea that autonomy comes in levels, which predates this work and is
+cited as such (Sheridan and Verplank 1978, SAE J3016, Feng et al. 2025, Cloud
 Security Alliance 2026).
 
-Lo que sí exige la licencia: si reutilizas la escala, sus clases de riesgo, sus
-propiedades o la plantilla —tal cual o adaptadas— la atribución es obligatoria.
+What the licence does require: if you reuse the scale, its risk classes, its
+properties or the template — as they are or adapted — attribution is mandatory.
 
-El uso del **nombre** para afirmar conformidad tiene sus propias condiciones, que
-no son legales sino de significado: [`NAME-POLICY.md`](NAME-POLICY.md).
+Use of the **name** to claim conformance has its own conditions, which are not
+legal but semantic: [`NAME-POLICY.md`](NAME-POLICY.md).

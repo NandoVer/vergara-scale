@@ -1,37 +1,34 @@
 #!/usr/bin/env node
 /**
- * vaas.mjs — Escala Vergara de Autonomía Agéntica (VAAS) v1.0
- * Implementación de referencia. Un solo fichero. Cero dependencias. Node ≥ 18.
+ * vaas.mjs — The Vergara Agentic Autonomy Scale (VAAS) v1.0
+ * Reference implementation. Single file. Zero dependencies. Node ≥ 18.
  *
- * Reference implementation of the Vergara Agentic Autonomy Scale (VAAS) v1.0.
- * Single file. Zero dependencies. Node ≥ 18.
+ *   Canonical definition:
+ *     https://fernandovergara.com/escala-vergara/   (English: /en/vergara-scale/)
+ *   Paper:   DOI 10.5281/zenodo.21893260
+ *   Repo:    https://github.com/NandoVer/vergara-scale
+ *   Licence: CC BY 4.0 — © 2026 Fernando Vergara
  *
- *   Definición canónica / canonical spec:
- *     https://fernandovergara.com/escala-vergara/
- *   Paper: DOI 10.5281/zenodo.21893260
- *   Repo:  https://github.com/NandoVer/vergara-scale
- *   Licencia / license: CC BY 4.0 — © 2026 Fernando Vergara
- *
- * Como CLI / as a CLI:
+ * As a CLI:
  *   node vaas.mjs help
- *   node vaas.mjs init                        # crea tu autonomy-statement.json
- *   node vaas.mjs validate statement.json     # schema + coherencia P1–P7
- *   node vaas.mjs matrix   statement.json     # matriz nivel × riesgo, acción a acción
+ *   node vaas.mjs init                        # creates your autonomy-statement.json
+ *   node vaas.mjs validate statement.json     # schema + P1–P7 coherence
+ *   node vaas.mjs matrix   statement.json     # level × risk matrix, action by action
  *   node vaas.mjs decide   statement.json createTask 3
- *   node vaas.mjs render   statement.json     # Declaración de Autonomía en Markdown
- *   node vaas.mjs badge    statement.json     # SVG del badge
- *   node vaas.mjs federate a.json b.json --levels 3 3   # composición V6
- *   node vaas.mjs selftest                    # la suite embebida (P7)
+ *   node vaas.mjs render   statement.json     # Autonomy Statement as Markdown
+ *   node vaas.mjs badge    statement.json     # badge SVG
+ *   node vaas.mjs federate a.json b.json --levels 3 3   # V6 composition
+ *   node vaas.mjs selftest                    # the embedded suite (P7)
  *
- * Como librería / as a library:
+ * As a library:
  *   import { createGate, validateStatement, federate } from './vaas.mjs'
  *   const gate = createGate(statement)
  *   gate.decide('createTask', 3)   // → { outcome: 'execute', ... }
  *
- * La decisión nunca la toma el nivel solo: la toma la matriz nivel × clase de
- * riesgo, con un techo invariante que ningún nivel supera y con valores por
- * defecto a prueba de fallos (P4): acción no catalogada = riesgo alto; nivel
- * inválido = V0; fallo al ejecutar degrada a propuesta, nunca a silencio.
+ * The level alone never makes the decision: it is made by the level × risk class
+ * matrix, with an invariant ceiling no level ever clears and fail-safe defaults
+ * (P4): an uncatalogued action is high risk; an invalid level is V0; a failure
+ * while executing degrades to a proposal, never to silence.
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -39,7 +36,7 @@ import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Constantes de la escala / scale constants
+// Scale constants
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const VAAS_VERSION = 'VAAS-1.0';
@@ -48,7 +45,7 @@ export const CANONICAL_URL = 'https://fernandovergara.com/escala-vergara/';
 export const PAPER_DOI = '10.5281/zenodo.21893260';
 export const REPO_URL = 'https://github.com/NandoVer/vergara-scale';
 
-/** Niveles V0–V6. `grant` = el mínimo incremento de autoridad que concede. */
+/** Levels V0–V6. `grant` = the smallest increment of authority each one confers. */
 export const LEVELS = Object.freeze([
   { n: 0, es: 'Consulta',   en: 'Responder',        grantEs: 'nada: escribe solo por orden directa y confirmada', grantEn: 'nothing: writes only on direct, confirmed order' },
   { n: 1, es: 'Asistente',  en: 'Briefer',          grantEs: 'dirigirse a ti sin que se lo pidas',                 grantEn: 'addressing you unprompted' },
@@ -59,10 +56,10 @@ export const LEVELS = Object.freeze([
   { n: 6, es: 'Federado',   en: 'Federated',        grantEs: 'actuar entre organizaciones bajo reglas de composición', grantEn: 'acting across organisations under composition rules' },
 ]);
 
-/** V5 y V6 están especificados pero reservados en VAAS 1.0: nadie puede declararse conforme a ellos hoy. */
+/** V5 and V6 are specified but reserved in VAAS 1.0: nobody can claim conformance to them today. */
 export const MAX_CLAIMABLE_LEVEL = 4;
 
-/** El derecho a proponer lo concede V2; la auto-ejecución, V3; las misiones, V4. */
+/** The right to propose is granted by V2; auto-execution by V3; missions by V4. */
 export const PROPOSALS_MIN_LEVEL = 2;
 export const EXECUTION_MIN_LEVEL = 3;
 export const MISSIONS_MIN_LEVEL = 4;
@@ -72,8 +69,8 @@ const REVERSIBLE = ['yes', 'with-effort', 'no'];
 const PROPERTIES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Schema oficial embebido / embedded official schema
-// (idéntico al publicado en <CANONICAL_URL>autonomy-statement.schema.json)
+// Embedded official schema
+// (identical to the one published at <CANONICAL_URL>autonomy-statement.schema.json)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const SCHEMA_URL = `${CANONICAL_URL}autonomy-statement.schema.json`;
@@ -86,7 +83,7 @@ const REQUIRED_FIELDS = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// i18n — el CLI habla español e inglés / the CLI speaks Spanish and English
+// i18n — the CLI speaks English and Spanish
 // ─────────────────────────────────────────────────────────────────────────────
 
 function detectLocale(argvLang) {
@@ -112,7 +109,7 @@ const RULE_LABEL = {
   'federated-human':      { es: 'la composición V6 resuelve conservadora: todo lo demás exige humano', en: 'V6 composition resolves conservatively: everything else requires a human' },
 };
 
-/** Mensajes de los hallazgos de validación / validation finding messages. */
+/** Validation finding messages. */
 const FINDING_MSG = {
   'missing-field':          { es: p => `Falta el campo obligatorio «${p.path}».`, en: p => `Missing required field "${p.path}".` },
   'wrong-type':             { es: p => `«${p.path}» debería ser ${p.expected}.`, en: p => `"${p.path}" should be ${p.expected}.` },
@@ -145,14 +142,14 @@ const FINDING_MSG = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Validación / validation
+// Validation
 // ─────────────────────────────────────────────────────────────────────────────
 
 function finding(severity, code, path, params = {}) {
   return { severity, code, path, params };
 }
 
-/** Devuelve el mensaje humano de un hallazgo en el idioma pedido. */
+/** Returns the human-readable message for a finding, in the requested language. */
 export function findingMessage(f, locale = 'en') {
   const def = FINDING_MSG[f.code];
   const msg = def ? def[locale] ?? def.en : null;
@@ -175,11 +172,11 @@ function checkStr(out, obj, path, key) {
 }
 
 /**
- * Valida una Declaración de Autonomía contra el schema oficial y contra las
- * comprobaciones de coherencia que un JSON Schema no puede expresar (referencias
- * cruzadas entre catálogo, techo, irreversibles y propiedades).
+ * Validates an Autonomy Statement against the official schema and against the
+ * coherence checks a JSON Schema cannot express (cross-references between
+ * catalogue, ceiling, irreversible actions and properties).
  *
- * @param {object} stmt — la declaración parseada
+ * @param {object} stmt — the parsed Statement
  * @returns {{ valid: boolean, errors: object[], warnings: object[] }}
  */
 export function validateStatement(stmt) {
@@ -219,7 +216,7 @@ export function validateStatement(stmt) {
     if (!ok) out.push(finding('error', 'bad-date', 'date', { got: JSON.stringify(stmt.date) }));
   }
 
-  // niveles
+  // levels
   const max = stmt.maxLevelOffered;
   if (max !== undefined && !isLevel(max)) {
     out.push(finding('error', 'level-out-of-range', 'maxLevelOffered', { got: JSON.stringify(max) }));
@@ -228,8 +225,8 @@ export function validateStatement(stmt) {
     if (!Array.isArray(stmt.vendorReservedLevels)) {
       out.push(finding('error', 'wrong-type', 'vendorReservedLevels', { expected: 'array' }));
     } else {
-      // Reservar niveles por encima del máximo ofrecido es legítimo: es la
-      // postura «especificado y reservado» de V5/V6 en VAAS 1.0 (P6).
+      // Reserving levels above the maximum offered is legitimate: it is the
+      // «specified and reserved» stance of V5/V6 in VAAS 1.0 (P6).
       stmt.vendorReservedLevels.forEach((lvl, i) => {
         if (!isLevel(lvl)) out.push(finding('error', 'level-out-of-range', `vendorReservedLevels[${i}]`, { got: JSON.stringify(lvl) }));
       });
@@ -238,7 +235,7 @@ export function validateStatement(stmt) {
   if (stmt.defaultLevel !== undefined && stmt.defaultLevel !== 0) {
     out.push(finding('error', 'default-level-not-zero', 'defaultLevel', { got: stmt.defaultLevel }));
   }
-  // V5/V6: especificados y reservados en VAAS 1.0
+  // V5/V6: specified and reserved in VAAS 1.0
   if (isLevel(max) && max > MAX_CLAIMABLE_LEVEL) {
     const reserved = Array.isArray(stmt.vendorReservedLevels) ? stmt.vendorReservedLevels : [];
     for (let lvl = MAX_CLAIMABLE_LEVEL + 1; lvl <= max; lvl++) {
@@ -326,7 +323,7 @@ export function validateStatement(stmt) {
     out.push(finding('error', 'undo-window-invalid', 'undoWindowDays', { got: JSON.stringify(stmt.undoWindowDays) }));
   }
 
-  // irreversibleActions — coherencia con el catálogo
+  // irreversibleActions — coherence with the catalogue
   const declaredIrreversible = new Set(Array.isArray(stmt.irreversibleActions) ? stmt.irreversibleActions : []);
   for (const name of declaredIrreversible) {
     if (catalogue.size > 0 && !catalogue.has(name)) {
@@ -376,7 +373,7 @@ export function validateStatement(stmt) {
     }
   }
 
-  // conformsToProperties — una afirmación de conformidad exige P1–P7 completas
+  // conformsToProperties — a conformance claim requires all of P1–P7
   if (stmt.conformsToProperties !== undefined) {
     if (!Array.isArray(stmt.conformsToProperties)) {
       out.push(finding('error', 'wrong-type', 'conformsToProperties', { expected: 'array' }));
@@ -386,7 +383,7 @@ export function validateStatement(stmt) {
     }
   }
 
-  // federation — obligatoria si se ofrece V6
+  // federation — mandatory if V6 is offered
   if (max === 6) {
     const f = stmt.federation;
     if (typeof f !== 'object' || f === null || !Array.isArray(f.counterparties) || f.counterparties.length === 0 || isBlank(f.correlationIdField)) {
@@ -408,16 +405,16 @@ export function validateStatement(stmt) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El gate — la matriz nivel × riesgo / the level × risk matrix
+// The gate — the level × risk matrix
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Crea el gate de decisión a partir de una Declaración validada.
- * Falla cerrado (P4): nivel inválido se trata como V0; acción no catalogada,
- * como riesgo alto; el techo invariante gana a cualquier nivel.
+ * Creates the decision gate from a validated Statement.
+ * Fails closed (P4): an invalid level is treated as V0; an uncatalogued action as
+ * high risk; the invariant ceiling beats any level.
  *
- * @param {object} statement — la Declaración de Autonomía
- * @param {{ strict?: boolean }} [opts] — strict (por defecto): lanza si la declaración no valida
+ * @param {object} statement — the Autonomy Statement
+ * @param {{ strict?: boolean }} [opts] — strict (the default): throws if the Statement does not validate
  */
 export function createGate(statement, opts = {}) {
   const { strict = true } = opts;
@@ -434,14 +431,14 @@ export function createGate(statement, opts = {}) {
   const maxLevel = isLevel(statement.maxLevelOffered) ? statement.maxLevelOffered : 0;
 
   function normalizeLevel(level) {
-    // P4: un nivel inválido no abre nada — se trata como V0. Un entero por
-    // encima del máximo ofrecido se recorta al máximo, nunca más allá.
+    // P4: an invalid level opens nothing — it is treated as V0. An integer above
+    // the maximum offered is clamped to the maximum, never beyond it.
     return isInt(level) && level >= 0 ? Math.min(level, maxLevel) : 0;
   }
 
   /**
-   * @param {string} action — nombre de la acción de escritura
-   * @param {number} level — nivel vigente del titular (se lee en cada ejecución, P5)
+   * @param {string} action — name of the write action
+   * @param {number} level — the controller's current level (read on every execution, P5)
    * @returns {{ outcome: 'execute'|'propose'|'human', rule: string, riskClass: string,
    *            reversible?: string, level: number, obligations: string[] }}
    */
@@ -471,18 +468,18 @@ export function createGate(statement, opts = {}) {
     if (lvl >= PROPOSALS_MIN_LEVEL) {
       return { outcome: 'propose', rule: 'propose-to-tray', riskClass: entry.risk, reversible: entry.reversible, level: lvl, obligations: ['proposal-tray'] };
     }
-    // V0–V1: no existe la bandeja; solo orden directa y confirmada.
+    // V0–V1: there is no tray; direct, confirmed order only.
     return { outcome: 'human', rule: 'below-proposal-level', riskClass: entry.risk, reversible: entry.reversible, level: lvl, obligations: [] };
   }
 
   /**
-   * P4: un fallo al ejecutar degrada a propuesta pendiente, nunca a silencio.
+   * P4: a failure while executing degrades to a pending proposal, never to silence.
    */
   function onFailure(action) {
     return { outcome: 'propose', rule: 'failure-degrades', action, obligations: ['proposal-tray', 'notify-owner'] };
   }
 
-  /** La matriz completa: cada acción del catálogo × cada nivel ofrecido. */
+  /** The full matrix: every catalogued action × every level offered. */
   function matrix() {
     const levels = Array.from({ length: maxLevel + 1 }, (_, n) => n);
     const rows = [...catalogue.keys(), '(uncatalogued)'].map(action => ({
@@ -493,14 +490,14 @@ export function createGate(statement, opts = {}) {
     return { levels, rows };
   }
 
-  /** Esqueleto del registro de auditoría que exige P3, listo para persistir. */
+  /** Skeleton of the audit record P3 requires, ready to persist. */
   function auditTemplate(action, decision) {
     return {
       action,
       riskClass: decision.riskClass,
       autoExecuted: decision.outcome === 'execute',
-      executedAt: null,     // rellénalo al ejecutar / fill on execution
-      undoData: null,       // datos necesarios para revertir / data needed to revert
+      executedAt: null,     // fill on execution
+      undoData: null,       // data needed to revert
       undoneBy: null,
       undoneAt: null,
       undoDeadlineDays: undoWindowDays,
@@ -511,19 +508,19 @@ export function createGate(statement, opts = {}) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// V6 — composición federada / federated composition
+// V6 — federated composition
 // ─────────────────────────────────────────────────────────────────────────────
 
 const RISK_SEVERITY = { low: 0, medium: 1, high: 2 };
 
 /**
- * Compone dos Declaraciones bajo las reglas V6 (resolución conservadora):
- *   1. La autoridad efectiva es la INTERSECCIÓN de ambos catálogos.
- *   2. El techo efectivo es la UNIÓN de ambos techos.
- *   3. La ventana de deshacer efectiva es la MÁS CORTA; lo reversible en un
- *      solo lado se trata como irreversible.
- *   4. La auditoría es BILATERAL, con identificador de correlación compartido.
- *   5. El descenso es unilateral e inmediato: los niveles se pasan en cada decisión.
+ * Composes two Statements under the V6 rules (conservative resolution):
+ *   1. Effective authority is the INTERSECTION of both catalogues.
+ *   2. The effective ceiling is the UNION of both ceilings.
+ *   3. The effective undo window is the SHORTER one; whatever is reversible on
+ *      only one side is treated as irreversible.
+ *   4. Audit is BILATERAL, with a shared correlation identifier.
+ *   5. Descent is unilateral and immediate: levels are passed on every decision.
  *
  * @returns {{ undoWindowDays: number, ceiling: string[], decide(action, levelA, levelB): object }}
  */
@@ -552,7 +549,7 @@ export function federate(stmtA, stmtB) {
     const base = { action, undoWindowDays, obligations: [] };
 
     if (ceilingSet.has(action)) return { ...base, outcome: 'human', rule: 'invariant-ceiling' };
-    // Intersección: si falta en cualquiera de los dos catálogos, es no catalogada → alto.
+    // Intersection: missing from either catalogue means uncatalogued → high.
     if (!a || !b) return { ...base, outcome: 'human', rule: 'uncatalogued-action', riskClass: 'high' };
 
     const riskClass = RISK_SEVERITY[a.risk] >= RISK_SEVERITY[b.risk] ? a.risk : b.risk;
@@ -577,8 +574,8 @@ export function federate(stmtA, stmtB) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Genera el badge oficial «VAAS Vn». Se niega por encima de V4: V5 y V6 están
- * especificados pero reservados en VAAS 1.0 — nadie puede declararlos hoy.
+ * Generates the official «VAAS Vn» badge. It refuses anything above V4: V5 and V6
+ * are specified but reserved in VAAS 1.0 — nobody can declare them today.
  */
 export function badgeSvg(level) {
   if (!isLevel(level)) throw new Error(`Invalid level: ${level}`);
@@ -609,7 +606,7 @@ export function badgeSvg(level) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Render — de JSON a Declaración de Autonomía en Markdown
+// Render — from JSON to the Autonomy Statement as Markdown
 // ─────────────────────────────────────────────────────────────────────────────
 
 const REV_LABEL = {
@@ -622,8 +619,8 @@ const RISK_LABEL = {
 };
 
 /**
- * Genera la Declaración de Autonomía (los diez campos) en Markdown a partir
- * del JSON: una sola fuente de verdad, dos formatos publicables.
+ * Renders the Autonomy Statement (the ten fields) as Markdown from the JSON:
+ * one source of truth, two publishable formats.
  */
 export function statementToMarkdown(stmt, locale = 'es') {
   const es = locale === 'es';
@@ -724,7 +721,7 @@ export function statementToMarkdown(stmt, locale = 'es') {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Esqueleto para `init` / skeleton for `init`
+// Skeleton for `init`
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function skeletonStatement(answers = {}) {
@@ -732,8 +729,8 @@ export function skeletonStatement(answers = {}) {
     $schema: SCHEMA_URL,
     scale: VAAS_VERSION,
     product: {
-      name: answers.name ?? 'TODO: nombre del producto / product name',
-      agentName: answers.agentName ?? 'TODO: nombre del agente / agent name',
+      name: answers.name ?? 'TODO: product name',
+      agentName: answers.agentName ?? 'TODO: agent name',
       url: answers.url ?? 'https://TODO.example.com',
     },
     statementVersion: '1.0',
@@ -742,48 +739,48 @@ export function skeletonStatement(answers = {}) {
     vendorReservedLevels: answers.vendorReservedLevels ?? [],
     defaultLevel: 0,
     whoMayChange: {
-      roles: answers.roles ?? ['TODO: p. ej. owner, admin'],
+      roles: answers.roles ?? ['TODO: e.g. owner, admin'],
       vendorMayChangeUnilaterally: false,
       notes: '',
     },
     riskCriteria: {
-      low: 'TODO: interno, del todo reversible, sin efecto contable ni legal.',
-      medium: 'TODO: interno pero consecuente; reversible con esfuerzo.',
-      high: 'TODO: dinero, efecto fiscal o legal, y toda comunicación que salga de la organización.',
+      low: 'TODO: internal, fully reversible, no accounting or legal effect.',
+      medium: 'TODO: internal but consequential; reversible with effort.',
+      high: 'TODO: money, tax or legal effect, and every communication leaving the organisation.',
       uncataloguedAction: 'high',
     },
     actionCatalogue: [
-      { action: 'TODO-lowRiskAction', risk: 'low', reversible: 'yes', undoMechanism: 'TODO: cómo se deshace' },
+      { action: 'TODO-lowRiskAction', risk: 'low', reversible: 'yes', undoMechanism: 'TODO: how it is undone' },
       { action: 'TODO-mediumRiskAction', risk: 'medium', reversible: 'with-effort', notes: 'TODO' },
-      { action: 'TODO-highRiskAction', risk: 'high', reversible: 'no', notes: 'TODO: por qué es alto' },
+      { action: 'TODO-highRiskAction', risk: 'high', reversible: 'no', notes: 'TODO: why it is high' },
     ],
     invariantCeiling: [
-      { action: 'TODO-highRiskAction', reason: 'TODO: motivo de negocio, no riesgo calculado.' },
+      { action: 'TODO-highRiskAction', reason: 'TODO: business reason, not calculated risk.' },
     ],
     undoWindowDays: answers.undoWindowDays ?? 7,
     irreversibleActions: ['TODO-highRiskAction'],
     auditRecord: {
-      fields: ['acción y argumentos', 'clase de riesgo', 'marca de ejecución automática', 'fecha', 'datos de reversión', 'quién deshizo', 'cuándo'],
-      location: 'TODO: tabla o sistema',
-      retention: 'TODO: p. ej. vida del tenant',
+      fields: ['action and arguments', 'risk class', 'auto-execution flag', 'date', 'reversal data', 'who undid it', 'when'],
+      location: 'TODO: table or system',
+      retention: 'TODO: e.g. the lifetime of the tenant',
       readableBy: ['TODO: roles'],
     },
     gates: {
-      locations: ['TODO: archivo/función de cada gate'],
-      classificationTest: 'TODO: test que fija la clasificación',
-      ladderVsGatesTest: 'TODO: test que ata este documento a las constantes de los gates',
+      locations: ['TODO: file/function for each gate'],
+      classificationTest: 'TODO: test that pins the classification',
+      ladderVsGatesTest: 'TODO: test binding this document to the gates\' constants',
     },
     descent: {
-      latency: 'TODO: p. ej. inmediata — el nivel se lee en cada ejecución',
-      workInFlight: 'TODO: qué pasa con lo que está en vuelo',
-      killSwitch: 'TODO: qué es y quién lo acciona',
+      latency: 'TODO: e.g. immediate — the level is read on every execution',
+      workInFlight: 'TODO: what happens to work in flight',
+      killSwitch: 'TODO: what it is and who trips it',
     },
     conformsToProperties: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'],
   };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Self-test (P7: los gates viven en código, bajo test — este fichero también)
+// Self-test (P7: gates live in code, under test — this file included)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function runSelfTest() {
@@ -800,28 +797,28 @@ export function runSelfTest() {
     vendorReservedLevels: [4],
     defaultLevel: 0,
     whoMayChange: { roles: ['owner'], vendorMayChangeUnilaterally: false },
-    riskCriteria: { low: 'interno y reversible', medium: 'interno consecuente', high: 'dinero y comunicación externa', uncataloguedAction: 'high' },
+    riskCriteria: { low: 'internal and reversible', medium: 'internal but consequential', high: 'money and external communication', uncataloguedAction: 'high' },
     actionCatalogue: [
-      { action: 'createTask', risk: 'low', reversible: 'yes', undoMechanism: 'se borra' },
+      { action: 'createTask', risk: 'low', reversible: 'yes', undoMechanism: 'delete it' },
       { action: 'moveStage', risk: 'medium', reversible: 'with-effort' },
       { action: 'sendEmail', risk: 'high', reversible: 'no' },
       { action: 'registerPayment', risk: 'high', reversible: 'no' },
     ],
-    invariantCeiling: [{ action: 'registerPayment', reason: 'dinero' }],
+    invariantCeiling: [{ action: 'registerPayment', reason: 'money' }],
     undoWindowDays: 7,
     irreversibleActions: ['sendEmail'],
-    auditRecord: { fields: ['acción', 'clase', 'fecha'], location: 'tabla audit', retention: 'vida del tenant', readableBy: ['owner'] },
+    auditRecord: { fields: ['action', 'class', 'date'], location: 'audit table', retention: 'lifetime of the tenant', readableBy: ['owner'] },
     gates: { locations: ['gate.ts'], classificationTest: 'gate.test.ts', ladderVsGatesTest: 'ladder.test.ts' },
-    descent: { latency: 'inmediata', workInFlight: 'se pausa', killSwitch: 'bajar a V0' },
+    descent: { latency: 'immediate', workInFlight: 'paused', killSwitch: 'drop to V0' },
     conformsToProperties: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'],
   };
 
-  // — validación: la declaración de referencia pasa limpia
+  // — validation: the reference Statement passes clean
   const v = validateStatement(fixture);
   assert(v.valid, 'fixture validates');
   assert(v.warnings.length === 0, `fixture has no warnings (got: ${v.warnings.map(w => w.code).join(',')})`);
 
-  // — cada comprobación se dispara con la mutación que la viola
+  // — every check fires on the mutation that violates it
   const mutate = (fn) => { const s = structuredClone(fixture); fn(s); return validateStatement(s); };
   assert(!mutate(s => { delete s.gates; }).valid, 'missing field fires');
   assert(!mutate(s => { s.scale = 'VAAS-2.0'; }).valid, 'scale mismatch fires');
@@ -849,7 +846,7 @@ export function runSelfTest() {
     assert(validateStatement(s).valid, 'V6 with federation validates');
   }
 
-  // — el gate implementa la matriz canónica
+  // — the gate implements the canonical matrix
   const gate = createGate(fixture);
   assert(gate.decide('registerPayment', 4).outcome === 'human', 'ceiling wins at max level (P2)');
   assert(gate.decide('unknownAction', 4).outcome === 'human', 'uncatalogued is high risk (P4)');
@@ -871,7 +868,7 @@ export function runSelfTest() {
   assert(gate.matrix().rows.at(-1).action === '(uncatalogued)', 'matrix includes uncatalogued row');
   assert(gate.matrix().rows.at(-1).outcomes.every(o => o === 'human'), 'uncatalogued row is all human');
 
-  // — monotonía (P1): subir de nivel nunca quita autoridad
+  // — monotonicity (P1): raising a level never removes authority
   const rank = { human: 0, propose: 1, execute: 2 };
   for (const row of gate.matrix().rows) {
     for (let n = 1; n < row.outcomes.length; n++) {
@@ -879,19 +876,19 @@ export function runSelfTest() {
     }
   }
 
-  // — gate estricto: una declaración inválida no crea gate
+  // — strict gate: an invalid Statement creates no gate
   let threw = false;
   try { createGate({ scale: 'VAAS-1.0' }); } catch { threw = true; }
   assert(threw, 'strict gate throws on invalid statement');
 
-  // — federación V6
+  // — V6 federation
   const other = structuredClone(fixture);
   other.product = { name: 'Other', agentName: 'OtherBot', url: 'https://other.example.com' };
   other.undoWindowDays = 3;
-  other.invariantCeiling = [{ action: 'sendEmail', reason: 'externo' }];
+  other.invariantCeiling = [{ action: 'sendEmail', reason: 'external' }];
   other.actionCatalogue = [
-    { action: 'createTask', risk: 'low', reversible: 'yes', undoMechanism: 'se borra' },
-    { action: 'moveStage', risk: 'low', reversible: 'yes', undoMechanism: 'se revierte' },
+    { action: 'createTask', risk: 'low', reversible: 'yes', undoMechanism: 'delete it' },
+    { action: 'moveStage', risk: 'low', reversible: 'yes', undoMechanism: 'revert it' },
     { action: 'sendEmail', risk: 'high', reversible: 'no' },
   ];
   other.irreversibleActions = [];
@@ -916,7 +913,7 @@ export function runSelfTest() {
   assert(md.includes('`registerPayment`'), 'markdown lists ceiling actions');
   assert(statementToMarkdown(fixture, 'en').includes('Invariant ceiling'), 'english render works');
 
-  // — el esqueleto de init NO valida hasta que se rellenan los TODO
+  // — the init skeleton does NOT validate until the TODOs are filled in
   assert(!validateStatement(skeletonStatement()).valid, 'skeleton fails until TODOs are filled');
 
   return { passed: count - failures.length, failed: failures.length, total: count, failures };
@@ -1174,7 +1171,7 @@ async function main(argv) {
   const locale = detectLocale(flags.lang);
   const [cmd, ...rest] = args;
 
-  // --out: redirige stdout de los comandos que generan texto
+  // --out: redirects stdout for the commands that generate text
   if (flags.out && ['render', 'schema'].includes(cmd)) {
     const chunks = [];
     process.stdout.write = (s) => (chunks.push(s), true);

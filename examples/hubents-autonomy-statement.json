@@ -20,12 +20,12 @@
       "admin"
     ],
     "vendorMayChangeUnilaterally": false,
-    "notes": "La organización se autogestiona hasta V4. Hubents no sube el nivel de nadie por su cuenta; bajar puede hacerlo el propietario o un administrador cuando quiera."
+    "notes": "The organisation is self-service up to V4. Hubents never raises anyone's level on its own; the owner or an admin may lower it at any time."
   },
   "riskCriteria": {
-    "low": "Interna, reversible desde la propia auditoría y sin salir de Hubents.",
-    "medium": "Interna y reversible, pero con efecto sobre datos que ve todo el equipo (altas en CRM y agenda, datos operativos del evento).",
-    "high": "Dinero, documentos fiscales o cualquier cosa que salga hacia el cliente.",
+    "low": "Internal, reversible from the audit record itself, and never leaves Hubents.",
+    "medium": "Internal and reversible, but affecting data the whole team sees (CRM and calendar records, operational event data).",
+    "high": "Money, tax documents, or anything that goes out to the customer.",
     "uncataloguedAction": "high"
   },
   "actionCatalogue": [
@@ -33,217 +33,217 @@
       "action": "addScheduleItem",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar el punto del orden del día"
+      "undoMechanism": "Delete the run-of-show item"
     },
     {
       "action": "addTag",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Quitar la etiqueta"
+      "undoMechanism": "Remove the tag"
     },
     {
       "action": "createContact",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Borrar el contacto"
+      "undoMechanism": "Delete the contact"
     },
     {
       "action": "createDocument",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un documento fiscal emitido no se borra: se rectifica con otro"
+      "undoMechanism": "An issued tax document is not deleted: it is corrected by issuing another"
     },
     {
       "action": "createEmailDraft",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Borrar el borrador (no sale de Gmail hasta que se envía)"
+      "undoMechanism": "Delete the draft (it does not leave Gmail until it is sent)"
     },
     {
       "action": "createEvent",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Borrar el evento"
+      "undoMechanism": "Delete the event"
     },
     {
       "action": "createReminder",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Cancelar el recordatorio"
+      "undoMechanism": "Cancel the reminder"
     },
     {
       "action": "createTask",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar la tarea"
+      "undoMechanism": "Delete the task"
     },
     {
       "action": "createTaskFromConversation",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar la tarea"
+      "undoMechanism": "Delete the task"
     },
     {
       "action": "enrollLeadInSequence",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Sacar al lead de la secuencia (lo ya enviado no se recoge)"
+      "undoMechanism": "Remove the lead from the sequence (what has already been sent cannot be recalled)"
     },
     {
       "action": "markNotificationsRead",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Marcar como no leídas"
+      "undoMechanism": "Mark them unread again"
     },
     {
       "action": "organizeCompanyContacts",
       "risk": "medium",
       "reversible": "with-effort",
-      "undoMechanism": "Borrar las relaciones creadas en la tanda"
+      "undoMechanism": "Delete the relationships created in the batch"
     },
     {
       "action": "postTaskMessage",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar el mensaje"
+      "undoMechanism": "Delete the message"
     },
     {
       "action": "reconcileBankTransaction",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Deshacer la conciliación a mano"
+      "undoMechanism": "Undo the reconciliation by hand"
     },
     {
       "action": "registerPayment",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Anular el cobro registrado"
+      "undoMechanism": "Void the recorded payment"
     },
     {
       "action": "relateContacts",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar la relación"
+      "undoMechanism": "Delete the relationship"
     },
     {
       "action": "replyLeadConversation",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un mensaje enviado no se recoge"
+      "undoMechanism": "A sent message cannot be recalled"
     },
     {
       "action": "replyToEmail",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un correo enviado no se recoge"
+      "undoMechanism": "A sent email cannot be recalled"
     },
     {
       "action": "saveAgentMemory",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar el recuerdo"
+      "undoMechanism": "Delete the memory"
     },
     {
       "action": "scheduleFollowup",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar la tarea de seguimiento"
+      "undoMechanism": "Delete the follow-up task"
     },
     {
       "action": "scheduleMeeting",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Borrar la cita"
+      "undoMechanism": "Delete the appointment"
     },
     {
       "action": "sendDocument",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un correo enviado no se recoge"
+      "undoMechanism": "A sent email cannot be recalled"
     },
     {
       "action": "sendEmail",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un correo enviado no se recoge"
+      "undoMechanism": "A sent email cannot be recalled"
     },
     {
       "action": "sendGallery",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un correo enviado no se recoge"
+      "undoMechanism": "A sent email cannot be recalled"
     },
     {
       "action": "sendPaymentReminder",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "Un correo enviado no se recoge"
+      "undoMechanism": "A sent email cannot be recalled"
     },
     {
       "action": "setEventVendorStatus",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Devolver el estado anterior"
+      "undoMechanism": "Restore the previous status"
     },
     {
       "action": "setRsvp",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Devolver el estado anterior"
+      "undoMechanism": "Restore the previous status"
     },
     {
       "action": "toggleChecklistItem",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Volver a marcarlo como estaba"
+      "undoMechanism": "Toggle it back to how it was"
     },
     {
       "action": "updateTask",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
+      "undoMechanism": "Restore the previous values stored in the audit record"
     }
   ],
   "invariantCeiling": [
     {
       "action": "createDocument",
-      "reason": "Emitir un presupuesto o una factura es un hecho fiscal (VeriFactu): no se borra, se rectifica."
+      "reason": "Issuing a quote or an invoice is a tax event (VeriFactu): it is not deleted, it is corrected."
     },
     {
       "action": "enrollLeadInSequence",
-      "reason": "Inscribir en una secuencia son mensajes automáticos al lead en diferido."
+      "reason": "Enrolling in a sequence means automated messages to the lead, sent later."
     },
     {
       "action": "reconcileBankTransaction",
-      "reason": "Casar un movimiento bancario con una factura decide qué está cobrado."
+      "reason": "Matching a bank movement to an invoice decides what counts as paid."
     },
     {
       "action": "registerPayment",
-      "reason": "Dinero. Además del riesgo alto, lleva candado explícito: SofIA no apunta un cobro por su cuenta en ningún nivel."
+      "reason": "Money. On top of being high risk, it carries an explicit lock: SofIA never records a payment on its own at any level."
     },
     {
       "action": "replyLeadConversation",
-      "reason": "Contestar a un lead sale hacia fuera y en su nombre."
+      "reason": "Replying to a lead goes outside, and in their name."
     },
     {
       "action": "replyToEmail",
-      "reason": "Responder un correo sale hacia fuera en nombre del usuario."
+      "reason": "Replying to an email goes outside in the user's name."
     },
     {
       "action": "sendDocument",
-      "reason": "Sale hacia el cliente con un documento fiscal adjunto."
+      "reason": "It goes out to the customer with a tax document attached."
     },
     {
       "action": "sendEmail",
-      "reason": "Sale desde el correo del usuario, con su nombre, y no se recoge."
+      "reason": "It leaves from the user's mailbox, under their name, and cannot be recalled."
     },
     {
       "action": "sendGallery",
-      "reason": "El enlace de la galería sale hacia el cliente."
+      "reason": "The gallery link goes out to the customer."
     },
     {
       "action": "sendPaymentReminder",
-      "reason": "Una reclamación de cobro no se puede des-enviar."
+      "reason": "A payment chase cannot be un-sent."
     }
   ],
   "undoWindowDays": 7,
@@ -271,28 +271,28 @@
       "reviewedAt",
       "createdAt"
     ],
-    "location": "Tabla `proposed_actions`, visible en la bandeja de propuestas de SofIA.",
-    "retention": "Mientras viva la organización: no se purga.",
+    "location": "Table `proposed_actions`, visible in SofIA's proposal tray.",
+    "retention": "For as long as the organisation lives: never purged.",
     "readableBy": [
       "owner",
       "admin",
-      "equipo de Hubents"
+      "Hubents team"
     ]
   },
   "gates": {
     "locations": [
-      "src/lib/ai/action-risk.ts (clasificación, candado explícito y ventana de deshacer)",
-      "src/lib/ai/autonomy.ts (niveles ofrecidos y reservados)",
-      "src/lib/ai/missions.ts (nivel mínimo para encargar misiones)",
-      "src/app/api/agent/autonomy/route.ts (quién puede cambiar el nivel)"
+      "src/lib/ai/action-risk.ts (classification, explicit lock and undo window)",
+      "src/lib/ai/autonomy.ts (levels offered and reserved)",
+      "src/lib/ai/missions.ts (minimum level to commission missions)",
+      "src/app/api/agent/autonomy/route.ts (who may change the level)"
     ],
     "classificationTest": "src/lib/ai/action-risk.test.ts",
     "ladderVsGatesTest": "src/lib/ai/autonomy-statement.test.ts"
   },
   "descent": {
-    "latency": "Inmediata: el nivel se lee de la base en cada ejecución, no se cachea. La siguiente acción ya se decide con el nivel nuevo.",
-    "workInFlight": "Las misiones en curso se paran con el botón de pánico; las propuestas ya generadas se quedan en la bandeja, que es donde no ejecutan nada.",
-    "killSwitch": "Bajar a V0 desde Ajustes › Autonomía de SofIA deja el agente en solo consulta. Además, por debajo de V3 no se auto-ejecuta nada, y el techo invariante no se automatiza en ningún nivel."
+    "latency": "Immediate: the level is read from the database on every execution, never cached. The next action is already decided at the new level.",
+    "workInFlight": "Missions in progress are stopped by the kill switch; proposals already generated stay in the tray, which is where nothing executes.",
+    "killSwitch": "Dropping to V0 from Settings › SofIA autonomy leaves the agent read-only. On top of that, nothing auto-executes below V3, and the invariant ceiling is never automated at any level."
   },
   "conformsToProperties": [
     "P1",
@@ -326,6 +326,6 @@
       "autoExecuted": 14,
       "dismissalsWithRecordedReason": 0
     },
-    "note": "Un nivel concedido no es un nivel ejercido: esto es lo que SofIA ha comprometido de verdad, no lo que la configuración permite."
+    "note": "A level granted is not a level exercised: this is what SofIA has actually committed, not what the configuration allows."
   }
 }

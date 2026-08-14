@@ -1,65 +1,62 @@
-# Política de uso del nombre — Escala Vergara de Autonomía Agéntica
+# Name use policy — The Vergara Agentic Autonomy Scale
 
 *Vergara Agentic Autonomy Scale (VAAS)*
 
-**Versión 1.0 · 11 de agosto de 2026 · Fernando Vergara**
+**Version 1.0 · 11 August 2026 · Fernando Vergara**
 
-La escala se publica para que se use. Esta política no restringe el uso: define
-qué hace falta para que una afirmación de nivel signifique algo. Sin ella,
-«somos V3» sería un adjetivo más, que es exactamente lo que la escala existe
-para eliminar.
+The scale is published to be used. This policy does not restrict use: it defines
+what it takes for a level claim to mean something. Without it, «we are V3» would
+be one more adjective — exactly what the scale exists to eliminate.
 
 ---
 
-## Puedes decir «conforme a V*n*» (VAAS-V*n*) si cumples las tres
+## You may say «V*n*-conformant» (VAAS-V*n*) if all three hold
 
-1. **Cumples las siete propiedades P1–P7** para ese nivel: monotonía, techo
-   invariante, reversibilidad y auditoría, valores por defecto a prueba de
-   fallos, descenso inmediato, legibilidad para el titular y cumplimiento en
-   código.
-2. **Publicas una Declaración de Autonomía completa y accesible** (los diez
-   campos, sin dejar ninguno en blanco), en un sitio que un cliente pueda
-   consultar sin pedir permiso.
-3. **Enlazas a la definición canónica** y **citas el paper** en la documentación
-   donde declares el nivel.
+1. **You meet the seven properties P1–P7** for that level: monotonicity,
+   invariant ceiling, reversibility and audit, fail-safe defaults, immediate
+   descent, controller legibility and enforcement in code.
+2. **You publish a complete, accessible Autonomy Statement** (all ten fields,
+   none left blank), somewhere a customer can consult without asking permission.
+3. **You link the canonical definition** and **cite the paper** in the
+   documentation where you declare the level.
 
-Si no cumples alguna de las tres, puedes seguir usando el vocabulario de la
-escala para describir tu producto —eso es libre— pero no afirmar conformidad.
+If any of the three is missing, you may still use the scale's vocabulary to
+describe your product — that is free — but not claim conformance.
 
-## Lo que no puedes hacer
+## What you may not do
 
-- **Decir «certificado»**: no existe organismo certificador. La conformidad se
-  autodeclara y se comprueba contra la Declaración; quien declare falso queda
-  refutado por su propio documento.
-- **Dar a entender aval o respaldo del autor** por usar la escala.
-- **Publicar un nivel que tu propio código no impone.** Es el defecto que la
-  escala documenta como caso real: una escalera que promete lo que sus gates
-  niegan viola P6 aunque P7 esté intacto.
-- **Redefinir el significado de un nivel** conservando el nombre. Si cambias la
-  semántica, llámalo de otra manera: los parámetros son libres (umbral, ventana
-  de deshacer, techo invariante, catálogo, tope de autoservicio), la semántica
-  de los niveles no.
+- **Say «certified»**: there is no certifying body. Conformance is self-declared
+  and checked against the Statement; whoever declares falsely is refuted by their
+  own document.
+- **Imply endorsement or backing from the author** because you use the scale.
+- **Publish a level your own code does not enforce.** This is the defect the
+  scale documents as a real case: a ladder that promises what its gates deny
+  violates P6 even with P7 intact.
+- **Redefine what a level means while keeping its name.** If you change the
+  semantics, call it something else: the parameters are free (threshold, undo
+  window, invariant ceiling, catalogue, self-service cap), the semantics of the
+  levels are not.
 
-## Lo que sí es libre, sin pedir nada
+## What is free, with nothing to ask for
 
-Traducir la escala, adaptarla a tu dominio, extenderla con niveles propios por
-encima o por debajo, escribir tu propio catálogo de acciones, implementarla en
-cualquier lenguaje, o criticarla y publicar por qué está mal. Todo bajo
-**CC BY 4.0**: lo único obligatorio es la atribución.
+Translating the scale, adapting it to your domain, extending it with your own
+levels above or below, writing your own action catalogue, implementing it in any
+language, or criticising it and publishing why it is wrong. All under
+**CC BY 4.0**: attribution is the only requirement.
 
 ## Badge
 
-Quien cumpla las tres condiciones puede usar el badge de `badges/` en su README
-o en su documentación, enlazado a su propia Declaración de Autonomía.
+Anyone meeting the three conditions may use the badge in `badges/` in their README
+or their documentation, linked to their own Autonomy Statement.
 
 ```markdown
-[![VAAS V3](https://fernandovergara.com/escala-vergara/badges/vaas-v3.svg)](https://tu-dominio.com/autonomy-statement)
+[![VAAS V3](https://fernandovergara.com/escala-vergara/badges/vaas-v3.svg)](https://your-domain.com/autonomy-statement)
 ```
 
-## Por qué no hay marca registrada
+## Why there is no trademark
 
-Sería posible y sería contraproducente. Un estándar con el nombre bloqueado no
-se adopta: el coste de usarlo pasa a ser legal en vez de técnico, y quien lo
-evalúa elige otro. El nombre vale por lo que exige, no por estar registrado.
-Esta política es el mecanismo: lo que hace valioso decir «somos V3» es que
-obliga a publicar los diez campos.
+It would be possible and it would be counterproductive. A standard with a locked
+name does not get adopted: the cost of using it becomes legal rather than
+technical, and whoever is evaluating it picks another one. The name is worth what
+it demands, not what it is registered as. This policy is the mechanism: what makes
+saying «we are V3» valuable is that it forces you to publish the ten fields.
