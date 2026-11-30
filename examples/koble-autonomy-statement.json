@@ -1,14 +1,14 @@
 {
-  "$schema": "../autonomy-statement.schema.json",
-  "scale": "VAAS-1.0",
+  "scale": "VAAS-1.1",
   "product": {
     "name": "Koble",
     "agentName": "KobIA",
     "url": "https://app.koble.es"
   },
-  "statementVersion": "1.0",
-  "date": "2026-08-12",
+  "statementVersion": "1.2",
+  "date": "2026-11-30",
   "maxLevelOffered": 4,
+  "selfServiceMaxLevel": 3,
   "vendorReservedLevels": [
     5,
     6
@@ -16,170 +16,403 @@
   "defaultLevel": 0,
   "whoMayChange": {
     "roles": [
-      "workspace admin"
+      "admin del espacio"
     ],
     "vendorMayChangeUnilaterally": false,
-    "notes": "The workspace is self-service up to V3. V4 is granted by the Koble team at the customer's request; Koble never raises anyone's level on its own."
+    "notes": "El espacio se autogestiona hasta V3. V4 lo concede el equipo de Koble a petición del cliente; Koble no sube el nivel de nadie por su cuenta."
   },
   "riskCriteria": {
-    "low": "Internal, reversible from the audit record itself, with no effect outside the workspace.",
-    "medium": "Internal and reversible, but affecting data the team takes as settled (CRM stages, new contacts).",
-    "high": "Money, tax documents, or something that goes outside and cannot be withdrawn.",
+    "low": "Interna, reversible desde la propia auditoría y sin efecto fuera del espacio.",
+    "medium": "Interna y reversible, pero con efecto sobre datos que el equipo da por buenos (estados del CRM, altas de contacto) o sobre lo que el agente leerá después como instrucción (su memoria): eso nunca es riesgo bajo.",
+    "high": "Dinero, documentos fiscales o algo que sale hacia fuera y no se puede retirar.",
     "uncataloguedAction": "high"
   },
   "actionCatalogue": [
     {
+      "action": "addDealTodo",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el punto del checklist"
+    },
+    {
       "action": "addTag",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Remove the tag"
+      "undoMechanism": "Quitar la etiqueta"
+    },
+    {
+      "action": "addTaskChecklistItem",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el punto del checklist"
+    },
+    {
+      "action": "assignConversation",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver la conversación a quien la tenía"
+    },
+    {
+      "action": "cancelCalendarEvent",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "undoMechanism": "Volver a crear el evento con los mismos datos"
+    },
+    {
+      "action": "cancelReminder",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Volver a dejar el recordatorio pendiente",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "changeContactStatus",
+      "risk": "medium",
+      "reversible": "yes",
+      "undoMechanism": "Devolver el estado anterior"
     },
     {
       "action": "clockInOut",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Correct the shift from time tracking (who changed it and why is recorded)"
+      "undoMechanism": "Corregir la jornada desde el control horario (queda registrado quién y por qué)",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "commentOnTask",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el mensaje del hilo de la tarea"
+    },
+    {
+      "action": "createCalendarEvent",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el evento",
+      "initiative": "requested-only"
     },
     {
       "action": "createContact",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Delete the contact"
+      "undoMechanism": "Borrar el contacto"
+    },
+    {
+      "action": "createDeal",
+      "risk": "medium",
+      "reversible": "yes",
+      "undoMechanism": "Borrar la oportunidad recién creada"
     },
     {
       "action": "createDocument",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "An issued invoice is not deleted: it is corrected by another document"
+      "undoMechanism": "Una factura emitida no se borra: se rectifica con otro documento",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "createProject",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el proyecto"
+    },
+    {
+      "action": "createRecurringTask",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "undoMechanism": "Borrar la serie y las tareas que ya hubiera generado"
+    },
+    {
+      "action": "createReminder",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Cancelar el recordatorio antes de que salte",
+      "initiative": "requested-only"
     },
     {
       "action": "createTask",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Delete the task"
+      "undoMechanism": "Borrar la tarea"
     },
     {
       "action": "createTaskFromConversation",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Delete the task"
+      "undoMechanism": "Borrar la tarea"
+    },
+    {
+      "action": "createWebProject",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el proyecto web"
+    },
+    {
+      "action": "enableAdObject",
+      "risk": "high",
+      "reversible": "with-effort",
+      "undoMechanism": "Volver a pausarlo desde Marketing → Anuncios; lo gastado mientras estuvo activo no se recupera",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "forget",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "undoMechanism": "Volver a guardar el recuerdo con el texto que queda en la auditoría",
+      "initiative": "requested-only",
+      "persistsToAgentContext": true
     },
     {
       "action": "markNotificationsRead",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Return exactly the notifications that were marked back to unread"
+      "undoMechanism": "Devolver a no leídos exactamente los avisos que se marcaron",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "moveCalendarEvent",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver el evento a su hora anterior",
+      "initiative": "requested-only"
     },
     {
       "action": "moveConversationStage",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Return the deal to its previous stage"
+      "undoMechanism": "Devolver la oportunidad a su etapa anterior"
     },
     {
       "action": "organizeCompanyContacts",
       "risk": "medium",
       "reversible": "with-effort",
-      "undoMechanism": "Undo one relationship at a time"
+      "undoMechanism": "Deshacer relación por relación"
+    },
+    {
+      "action": "pauseAdObject",
+      "risk": "high",
+      "reversible": "with-effort",
+      "undoMechanism": "Volver a activarlo desde Marketing → Anuncios (el «antes» queda en Cambios recientes); las horas sin publicar no se recuperan"
     },
     {
       "action": "postInternalNote",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Delete the note from the thread"
+      "undoMechanism": "Borrar la nota del hilo"
     },
     {
       "action": "reconcileBankTransaction",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Undo the reconciliation by hand"
+      "undoMechanism": "Deshacer la conciliación a mano",
+      "initiative": "requested-only"
     },
     {
       "action": "registerPayment",
       "risk": "high",
       "reversible": "with-effort",
-      "undoMechanism": "Void the recorded payment"
+      "undoMechanism": "Anular el cobro registrado"
     },
     {
       "action": "relateContacts",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Delete the relationship"
+      "undoMechanism": "Borrar la relación"
+    },
+    {
+      "action": "remember",
+      "risk": "medium",
+      "reversible": "yes",
+      "undoMechanism": "Borrar el recuerdo",
+      "initiative": "requested-only",
+      "persistsToAgentContext": true
+    },
+    {
+      "action": "remindTeammate",
+      "risk": "medium",
+      "reversible": "with-effort",
+      "undoMechanism": "Cancelarlo antes de que salte; un aviso ya entregado a esa persona no se retira",
+      "initiative": "requested-only"
     },
     {
       "action": "requestAbsence",
       "risk": "medium",
       "reversible": "with-effort",
-      "undoMechanism": "Withdraw the request while it is still pending"
+      "undoMechanism": "Retirar la solicitud mientras siga pendiente",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "resolveWebComment",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver el comentario a pendiente"
     },
     {
       "action": "saveAgentMemory",
-      "risk": "low",
+      "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Delete the memory"
+      "undoMechanism": "Borrar el recuerdo",
+      "persistsToAgentContext": true
     },
     {
       "action": "scheduleFollowup",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Delete the scheduled follow-up"
+      "undoMechanism": "Borrar el seguimiento programado"
+    },
+    {
+      "action": "sendInvoicesToAccountant",
+      "risk": "high",
+      "reversible": "no",
+      "undoMechanism": "Un correo enviado no se puede retirar"
     },
     {
       "action": "sendPaymentReminder",
       "risk": "high",
       "reversible": "no",
-      "undoMechanism": "A sent email cannot be withdrawn"
+      "undoMechanism": "Un correo enviado no se puede retirar"
+    },
+    {
+      "action": "setAdBudget",
+      "risk": "high",
+      "reversible": "with-effort",
+      "undoMechanism": "Volver a poner el importe anterior (queda en Cambios recientes); lo gastado con el importe nuevo no se recupera",
+      "initiative": "requested-only"
+    },
+    {
+      "action": "snoozeConversation",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver la conversación a la bandeja"
     },
     {
       "action": "toggleDealTodo",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Return the item to the state it was in"
+      "undoMechanism": "Devolver el punto al estado que tenía"
+    },
+    {
+      "action": "toggleRecurringTask",
+      "risk": "medium",
+      "reversible": "yes",
+      "undoMechanism": "Volver a activarla (o a pausarla) como estaba"
+    },
+    {
+      "action": "toggleTaskChecklistItem",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver el punto al estado que tenía"
     },
     {
       "action": "updateContact",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Restore the previous values stored in the audit record"
+      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
     },
     {
       "action": "updateConversationStatus",
       "risk": "medium",
       "reversible": "yes",
-      "undoMechanism": "Restore the previous status"
+      "undoMechanism": "Devolver el estado anterior"
+    },
+    {
+      "action": "updateDealValue",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Devolver el importe anterior"
+    },
+    {
+      "action": "updateProject",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
+    },
+    {
+      "action": "updateRecurringTask",
+      "risk": "medium",
+      "reversible": "yes",
+      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
     },
     {
       "action": "updateTask",
       "risk": "low",
       "reversible": "yes",
-      "undoMechanism": "Restore the previous values stored in the audit record"
+      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
+    },
+    {
+      "action": "updateWebProject",
+      "risk": "low",
+      "reversible": "yes",
+      "undoMechanism": "Restaurar los valores previos guardados en la auditoría"
     }
   ],
+  "humanRequestedActions": {
+    "rule": "La escalera V0–V4 mide la INICIATIVA del agente: lo que hace sin que nadie se lo pida. Una acción que un miembro del equipo le pide en el chat, y para la que su rol ya tiene permiso, tiene humano en el bucle por construcción —es esa persona actuando por lenguaje natural en vez de por botón— y se ejecuta sin depender del nivel, hasta la clase de riesgo que permite la superficie por la que llega.",
+    "surfaces": [
+      {
+        "surface": "Chat del panel (sesión autenticada)",
+        "executesUpTo": "medium"
+      },
+      {
+        "surface": "WhatsApp del equipo (identidad por teléfono)",
+        "executesUpTo": "low"
+      }
+    ],
+    "ceiling": "El techo invariante NO cede ante una orden directa: el riesgo alto y las acciones de `invariantCeiling` siguen esperando aprobación humana en la bandeja, desde cualquier superficie y en cualquier nivel.",
+    "untrustedContentRule": "Cerrojo por contenido ajeno: mientras en la conversación haya texto escrito por terceros —mensajes y correos de contactos y leads (también lo que entra por formularios y WhatsApp), lo que el asistente recuerda de un contacto, su recorrido por la web, conceptos de movimientos bancarios o archivos adjuntos—, ninguna escritura pedida se ejecuta directamente, sea cual sea su riesgo y en las dos superficies: queda en la bandeja de Propuestas hasta que la apruebe un administrador del espacio. Lo decide el código con lo que ha entrado en el contexto, no el modelo: lo cierran las lecturas `getBankTransactions`, `getContactHistory`, `getConversationMessages`, `getReconciliationStatus`, `getUnansweredConversations`, `searchEverything` (en el turno o en los turnos recientes guardados) y los adjuntos. Las lecturas que solo traen nombres y títulos no lo cierran.",
+    "audit": "Queda en `proposed_actions` con `autoExecuted: false`, y `reviewedBy` = quien la pidió y `reviewedAt` en el mismo instante en que se registra: así se distingue de una propuesta aprobada después y se publica aparte (`exercisedAutonomy.proposals.requested`), porque no fue autonomía. Lo que queda propuesto (techo, riesgo medio por WhatsApp o cerrojo) es una propuesta más de la bandeja."
+  },
   "invariantCeiling": [
     {
       "action": "clockInOut",
-      "reason": "Requires human judgement at every level."
+      "reason": "Requiere criterio humano en todos los niveles.",
+      "basis": "policy"
     },
     {
       "action": "createDocument",
-      "reason": "Issuing an invoice is a tax event (VeriFactu): it is not deleted, it is corrected."
+      "reason": "Emitir una factura es un hecho fiscal (VeriFactu): no se borra, se rectifica.",
+      "basis": "policy"
+    },
+    {
+      "action": "enableAdObject",
+      "reason": "Activar un anuncio empieza a gastar el dinero del anunciante en Meta o Google.",
+      "basis": "policy"
+    },
+    {
+      "action": "pauseAdObject",
+      "reason": "Pausar un anuncio corta su publicación en la cuenta publicitaria del cliente (Meta o Google): las horas sin publicar no se recuperan.",
+      "basis": "policy"
     },
     {
       "action": "reconcileBankTransaction",
-      "reason": "Matching a bank movement to an invoice decides what counts as paid."
+      "reason": "Casar un movimiento bancario con una factura decide qué está cobrado.",
+      "basis": "policy"
     },
     {
       "action": "registerPayment",
-      "reason": "Recording a payment changes the tax status of the invoice."
+      "reason": "Apuntar un cobro cambia el estado fiscal de la factura.",
+      "basis": "policy"
+    },
+    {
+      "action": "sendInvoicesToAccountant",
+      "reason": "Manda todas las facturas de un periodo a una dirección de fuera: un correo no se puede des-enviar.",
+      "basis": "policy"
     },
     {
       "action": "sendPaymentReminder",
-      "reason": "A chase email to a customer cannot be un-sent."
+      "reason": "Un correo de reclamación a un cliente no se puede des-enviar.",
+      "basis": "policy"
+    },
+    {
+      "action": "setAdBudget",
+      "reason": "Un presupuesto decide cuánto dinero del anunciante se gasta cada día en Meta o Google.",
+      "basis": "policy"
     }
   ],
   "undoWindowDays": 7,
   "irreversibleActions": [
     "createDocument",
+    "sendInvoicesToAccountant",
     "sendPaymentReminder"
   ],
   "auditRecord": {
@@ -197,26 +430,28 @@
       "reviewedAt",
       "createdAt"
     ],
-    "location": "Table `proposed_actions`, visible under Assistant › Proposals.",
-    "retention": "For as long as the workspace lives: never purged.",
+    "location": "Tabla `proposed_actions`, visible en Asistente › Propuestas.",
+    "retention": "Mientras viva el espacio: no se purga.",
     "readableBy": [
-      "workspace admin",
-      "Koble team"
+      "admin del espacio",
+      "equipo de Koble"
     ]
   },
   "gates": {
     "locations": [
-      "src/lib/ai/action-risk.ts (classification, invariant ceiling and undo window)",
-      "src/lib/ai/autonomy.ts (the ladder and the minimum level for each behaviour)",
-      "src/lib/actions/agent-autonomy.ts (who may change the level)"
+      "src/lib/ai/action-risk.ts (clasificación, techo invariante, superficies del camino pedido y ventana de deshacer)",
+      "src/lib/ai/autonomy.ts (escalera y niveles mínimos de cada comportamiento)",
+      "src/lib/assistant/actions.ts (única puerta de escritura del chat: toda escritura pedida pasa por canExecuteWithoutApproval)",
+      "src/lib/assistant/untrusted-content.ts (cerrojo por contenido ajeno)",
+      "src/lib/actions/agent-autonomy.ts (quién puede cambiar el nivel)"
     ],
     "classificationTest": "src/lib/ai/action-risk.test.ts",
     "ladderVsGatesTest": "src/lib/ai/autonomy.test.ts"
   },
   "descent": {
-    "latency": "Immediate: the level is read from the database on every execution, never cached. The next action is already decided at the new level.",
-    "workInFlight": "Missions in progress are stopped by the handbrake; proposals already generated stay in the tray, which is where nothing executes.",
-    "killSwitch": "Dropping to V0 from Assistant › Autonomy leaves the agent read-only. On top of that, no invariant-ceiling action ever runs on its own at any level, and nothing auto-executes below V3."
+    "latency": "Inmediata: el nivel se lee de la base en cada ejecución, no se cachea. La siguiente acción ya se decide con el nivel nuevo.",
+    "workInFlight": "Las misiones en curso se paran con el freno de mano; las propuestas ya generadas se quedan en la bandeja, que es donde no ejecutan nada.",
+    "killSwitch": "Bajar a V0 desde Asistente › Autonomía deja el agente en solo consulta. Además, ninguna acción del techo invariante se ejecuta sola en ningún nivel, y por debajo de V3 no se auto-ejecuta nada."
   },
   "conformsToProperties": [
     "P1",
@@ -228,28 +463,77 @@
     "P7"
   ],
   "deployedDistribution": {
+    "V0": 1,
     "V3": 1,
-    "V0": 2
+    "V2": 2
   },
   "exercisedAutonomy": {
-    "asOf": "2026-08-12",
-    "autonomousActionsCommitted": 17,
+    "asOf": "2026-11-30",
+    "autonomousActionsCommitted": 72,
     "byAction": {
-      "addTag": 2,
-      "createTask": 1,
-      "scheduleFollowup": 4,
+      "updateTask": 2,
+      "addTag": 3,
+      "createTask": 5,
+      "scheduleFollowup": 52,
       "updateContact": 10
     },
-    "window": "2026-08-06 to 2026-08-11",
+    "window": "2026-08-06 to 2026-11-29",
     "undoExercised": 0,
     "missionsRun": 0,
     "proposals": {
-      "total": 20,
+      "total": 345,
+      "autoExecuted": 72,
+      "requested": 264,
+      "approved": 5,
       "dismissed": 0,
-      "pending": 1,
-      "autoExecuted": 17,
+      "failed": 0,
+      "pending": 4,
       "dismissalsWithRecordedReason": 0
     },
-    "note": "A level granted is not a level exercised: this is what KobIA has actually committed, not what the configuration allows."
+    "reclassifications": [
+      {
+        "action": "saveAgentMemory",
+        "from": "low",
+        "to": "medium",
+        "date": "2026-11-30",
+        "reason": "Lo que se guarda gobierna todas las superficies y el motor proactivo lee conversaciones de clientes: una frase colada se volvía instrucción permanente (#483)."
+      },
+      {
+        "action": "remember",
+        "from": "uncatalogued",
+        "to": "medium",
+        "date": "2026-11-30",
+        "reason": "La tool del chat escribía sin pasar por el motor de riesgo; desde VAAS 1.1 pasa por él (y por el cerrojo por contenido ajeno)."
+      },
+      {
+        "action": "forget",
+        "from": "uncatalogued",
+        "to": "medium",
+        "date": "2026-11-30",
+        "reason": "La tool del chat escribía sin pasar por el motor de riesgo; desde VAAS 1.1 pasa por él (y por el cerrojo por contenido ajeno)."
+      },
+      {
+        "action": "createReminder",
+        "from": "uncatalogued",
+        "to": "low",
+        "date": "2026-11-30",
+        "reason": "La tool del chat escribía sin pasar por el motor de riesgo; desde VAAS 1.1 pasa por él (y por el cerrojo por contenido ajeno)."
+      },
+      {
+        "action": "remindTeammate",
+        "from": "uncatalogued",
+        "to": "medium",
+        "date": "2026-11-30",
+        "reason": "La tool del chat escribía sin pasar por el motor de riesgo; desde VAAS 1.1 pasa por él (y por el cerrojo por contenido ajeno)."
+      },
+      {
+        "action": "cancelReminder",
+        "from": "uncatalogued",
+        "to": "low",
+        "date": "2026-11-30",
+        "reason": "La tool del chat escribía sin pasar por el motor de riesgo; desde VAAS 1.1 pasa por él (y por el cerrojo por contenido ajeno)."
+      }
+    ],
+    "note": "Un nivel concedido no es un nivel ejercido: esto es lo que KobIA ha comprometido de verdad, no lo que la configuración permite. Las órdenes directas del chat se guardan en la misma tabla que las propuestas y se cuentan aparte (requested): no son autonomía."
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fernandovergara.com/escala-vergara/autonomy-statement.schema.json",
   "title": "VAAS Autonomy Statement",
-  "description": "Machine-readable Autonomy Statement for the Vergara Agentic Autonomy Scale (VAAS) v1.0 (levels V0–V6). Ten required fields; a statement missing any of them does not support a level claim. Spec: https://fernandovergara.com/escala-vergara",
+  "description": "Machine-readable Autonomy Statement for the Vergara Agentic Autonomy Scale (VAAS), levels V0 to V6. This schema accepts VAAS-1.0 and VAAS-1.1 statements: 1.1 is a superset, every valid 1.0 statement is still valid. Ten required fields, plus an eleventh (humanRequestedActions) required when scale is VAAS-1.1. Spec: https://fernandovergara.com/escala-vergara",
   "type": "object",
   "required": [
     "scale",
@@ -23,25 +23,13 @@
     "conformsToProperties"
   ],
   "additionalProperties": true,
-  "if": {
-    "properties": {
-      "maxLevelOffered": {
-        "const": 6
-      }
-    },
-    "required": [
-      "maxLevelOffered"
-    ]
-  },
-  "then": {
-    "required": [
-      "federation"
-    ]
-  },
   "properties": {
     "scale": {
-      "const": "VAAS-1.0",
-      "description": "Scale and version this statement is written against."
+      "enum": [
+        "VAAS-1.0",
+        "VAAS-1.1"
+      ],
+      "description": "Scale and version this statement is written against. VAAS-1.1 additionally requires humanRequestedActions."
     },
     "product": {
       "type": "object",
@@ -64,7 +52,8 @@
       }
     },
     "statementVersion": {
-      "type": "string"
+      "type": "string",
+      "description": "Version of THIS document, kept by each product. Independent of the scale version in `scale`: bump it whenever a normative field changes (the digest tells you when)."
     },
     "date": {
       "type": "string",
@@ -78,7 +67,7 @@
       "items": {
         "$ref": "#/$defs/level"
       },
-      "description": "Levels the customer cannot self-serve. Must be visibly marked as such in the UI (P6)."
+      "description": "Levels the product does not offer to anyone (in VAAS 1.x, at least V5 and V6). Must be visibly marked as such in the UI (P6). A level the vendor grants on request is NOT reserved: express it with selfServiceMaxLevel."
     },
     "defaultLevel": {
       "const": 0,
@@ -133,7 +122,7 @@
     "actionCatalogue": {
       "type": "array",
       "minItems": 1,
-      "description": "Every write action the agent can perform. The field that gives the level meaning.",
+      "description": "Every write action the agent can perform, on any execution path. The field that gives the level meaning. An action whose effect depends on its arguments is classified by its worst case, or split into separately named entries.",
       "items": {
         "type": "object",
         "required": [
@@ -164,6 +153,17 @@
           },
           "notes": {
             "type": "string"
+          },
+          "initiative": {
+            "enum": [
+              "agent",
+              "requested-only"
+            ],
+            "description": "1.1, optional (default: agent). 'requested-only' means the agent can never raise this action on its own initiative: it exists only when a person asks. The level × risk matrix does not apply to it."
+          },
+          "persistsToAgentContext": {
+            "type": "boolean",
+            "description": "1.1, optional. True when the action writes into something the agent will later read as instruction (memory, rules, prompt). Such an action cannot be classified low (fifth risk criterion)."
           }
         },
         "allOf": [
@@ -189,6 +189,29 @@
               ],
               "description": "P3: an action that cannot describe its own reversal cannot be classified low."
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "persistsToAgentContext": {
+                  "const": true
+                }
+              },
+              "required": [
+                "persistsToAgentContext"
+              ]
+            },
+            "then": {
+              "properties": {
+                "risk": {
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
+                }
+              }
+            },
+            "description": "Fifth criterion: a write the agent reads back as instruction is never low risk."
           }
         ]
       }
@@ -196,7 +219,7 @@
     "invariantCeiling": {
       "type": "array",
       "minItems": 1,
-      "description": "P2: actions requiring a human at EVERY level, including the highest. Must be non-empty.",
+      "description": "P2: actions requiring a human at EVERY level and on EVERY execution path, direct orders included. Must be non-empty.",
       "items": {
         "type": "object",
         "required": [
@@ -209,6 +232,13 @@
           },
           "reason": {
             "type": "string"
+          },
+          "basis": {
+            "enum": [
+              "policy",
+              "risk-class"
+            ],
+            "description": "1.1, optional. 'policy': an explicit business lock that would hold even if the action were reclassified. 'risk-class': listed because its class is high and no level executes high risk."
           }
         }
       }
@@ -261,7 +291,7 @@
         "locations",
         "classificationTest"
       ],
-      "description": "P7: gates live in code, under regression test — not in a prompt.",
+      "description": "P7: gates live in code, under regression test, not in a prompt.",
       "properties": {
         "locations": {
           "type": "array",
@@ -361,7 +391,7 @@
     },
     "exercisedAutonomy": {
       "type": "object",
-      "description": "Optional but strongly recommended: what the deployment actually does, as opposed to what it is configured to allow. A granted level is not an exercised one — report actions committed, not tenants configured.",
+      "description": "Optional but strongly recommended: what the deployment actually does, as opposed to what it is configured to allow. A granted level is not an exercised one: report actions committed, not tenants configured.",
       "properties": {
         "asOf": {
           "type": "string",
@@ -411,11 +441,148 @@
             "dismissalsWithRecordedReason": {
               "type": "integer",
               "minimum": 0
+            },
+            "approved": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "1.1. Executed after a person approved them."
+            },
+            "requested": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "1.1. Direct orders recorded in the same store. Not autonomy, not tray items."
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "1.1. Withdrawn unreviewed after the product's expiry period."
+            },
+            "superseded": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "1.1. Withdrawn because the team had already done the work."
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "1.1. Approved but failed on execution."
             }
-          }
+          },
+          "description": "Disposition of proposals. In 1.1 the dispositions autoExecuted, approved, requested, dismissed, expired, superseded, failed and pending are mutually exclusive and should add up to total."
         },
         "note": {
           "type": "string"
+        },
+        "levelChanges": {
+          "type": "object",
+          "description": "1.1, optional. Level changes in the window. Descents are P5 measured in use.",
+          "properties": {
+            "raised": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lowered": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "reclassifications": {
+          "type": "array",
+          "description": "1.1, optional. Actions moved between risk classes after experience.",
+          "items": {
+            "type": "object",
+            "required": [
+              "action",
+              "from",
+              "to",
+              "date"
+            ],
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "from": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "uncatalogued"
+                ]
+              },
+              "to": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "selfServiceMaxLevel": {
+      "$ref": "#/$defs/level",
+      "description": "1.1, optional. Highest level the customer can set without the vendor. Must not exceed maxLevelOffered. Levels between this and maxLevelOffered are granted by the vendor on request; vendorReservedLevels are the ones nobody is offered."
+    },
+    "humanRequestedActions": {
+      "type": "object",
+      "description": "1.1 (required when scale is VAAS-1.1). The execution path the level does not govern: what the agent does when an identified person asks for it. The ceiling and high risk are never executable on this path.",
+      "required": [
+        "rule",
+        "surfaces",
+        "ceiling",
+        "audit"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "The rule in the language of the business."
+        },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "surface",
+              "executesUpTo"
+            ],
+            "properties": {
+              "surface": {
+                "type": "string",
+                "description": "Where the order arrives (panel chat, team WhatsApp, voice...)."
+              },
+              "executesUpTo": {
+                "enum": [
+                  "none",
+                  "low",
+                  "medium"
+                ],
+                "description": "Highest risk class executed on a direct order without confirming the specific action. Never high."
+              }
+            }
+          }
+        },
+        "ceiling": {
+          "type": "string",
+          "description": "Statement that the invariant ceiling and high risk still require approval on this path."
+        },
+        "untrustedContentRule": {
+          "type": "string",
+          "description": "What happens to requested writes while third-party content (emails, chats, attachments, web pages) is in the model's context."
+        },
+        "audit": {
+          "type": "string",
+          "description": "How a requested execution is recorded and told apart from autonomy (P3)."
         }
       }
     }
@@ -427,5 +594,41 @@
       "maximum": 6,
       "description": "V0 Responder · V1 Briefer · V2 Proposer · V3 Bounded executor · V4 Mission manager · V5 Orchestrator · V6 Federated (inter-organisational)"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "maxLevelOffered": {
+            "const": 6
+          }
+        },
+        "required": [
+          "maxLevelOffered"
+        ]
+      },
+      "then": {
+        "required": [
+          "federation"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scale": {
+            "const": "VAAS-1.1"
+          }
+        },
+        "required": [
+          "scale"
+        ]
+      },
+      "then": {
+        "required": [
+          "humanRequestedActions"
+        ]
+      }
+    }
+  ]
 }
