@@ -49,7 +49,7 @@
  *     the catalogue changed and the statement was not versioned.
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import process from 'node:process';
@@ -1671,7 +1671,13 @@ async function main(argv) {
   }
 }
 
-const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+// realpathSync: run through npm's bin symlink (npx vergara-scale, node_modules/.bin/vaas),
+// argv[1] is the link, not the file, and the comparison would fail silently.
+const isDirectRun = (() => {
+  if (!process.argv[1]) return false;
+  try { return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; }
+  catch { return import.meta.url === pathToFileURL(process.argv[1]).href; }
+})();
 if (isDirectRun) {
   main(process.argv.slice(2)).catch(e => fail(e.message));
 }
