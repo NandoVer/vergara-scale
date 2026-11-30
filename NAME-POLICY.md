@@ -1,4 +1,4 @@
-# Name use policy — The Vergara Agentic Autonomy Scale
+# Name use policy: The Vergara Agentic Autonomy Scale
 
 *Vergara Agentic Autonomy Scale (VAAS)*
 
@@ -6,13 +6,13 @@
 
 The scale is published to be used. This policy does not restrict use: it defines
 what it takes for a level claim to mean something. Without it, «we are V3» would
-be one more adjective — exactly what the scale exists to eliminate.
+be one more adjective, exactly what the scale exists to eliminate.
 
 ---
 
 ## You may say «V*n*-conformant» (VAAS-V*n*) if all three hold
 
-1. **You meet the seven properties P1–P7** for that level: monotonicity,
+1. **You meet the seven properties P1-P7** for that level: monotonicity,
    invariant ceiling, reversibility and audit, fail-safe defaults, immediate
    descent, controller legibility and enforcement in code.
 2. **You publish a complete, accessible Autonomy Statement** (all ten fields,
@@ -21,7 +21,7 @@ be one more adjective — exactly what the scale exists to eliminate.
    documentation where you declare the level.
 
 If any of the three is missing, you may still use the scale's vocabulary to
-describe your product — that is free — but not claim conformance.
+describe your product (that is free), but not claim conformance.
 
 ## What you may not do
 

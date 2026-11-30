@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 /**
- * vaas.mjs — The Vergara Agentic Autonomy Scale (VAAS) v1.0
+ * vaas.mjs: The Vergara Agentic Autonomy Scale (VAAS) v1.1
  * Reference implementation. Single file. Zero dependencies. Node ≥ 18.
  *
  *   Canonical definition:
  *     https://fernandovergara.com/escala-vergara/   (English: /en/vergara-scale/)
- *   Paper:   DOI 10.5281/zenodo.21893260
+ *   Paper:   DOI 10.5281/zenodo.21893260 (all versions) · v1.1: 10.5281/zenodo.24686999
  *   Repo:    https://github.com/NandoVer/vergara-scale
- *   Licence: CC BY 4.0 — © 2026 Fernando Vergara
+ *   Licence: CC BY 4.0 · © 2026 Fernando Vergara
+ *
+ * Reads and validates both VAAS-1.0 and VAAS-1.1 statements.
  *
  * As a CLI:
  *   node vaas.mjs help
  *   node vaas.mjs init                        # creates your autonomy-statement.json
- *   node vaas.mjs validate statement.json     # schema + P1–P7 coherence
+ *   node vaas.mjs validate statement.json     # schema + P1-P7 coherence
  *   node vaas.mjs matrix   statement.json     # level × risk matrix, action by action
  *   node vaas.mjs decide   statement.json createTask 3
+ *   node vaas.mjs decide   statement.json createTask 0 --origin requested --surface "Chat"
+ *   node vaas.mjs digest   statement.json     # digest of the normative fields (P6)
  *   node vaas.mjs render   statement.json     # Autonomy Statement as Markdown
  *   node vaas.mjs badge    statement.json     # badge SVG
  *   node vaas.mjs federate a.json b.json --levels 3 3   # V6 composition
@@ -29,23 +33,40 @@
  * matrix, with an invariant ceiling no level ever clears and fail-safe defaults
  * (P4): an uncatalogued action is high risk; an invalid level is V0; a failure
  * while executing degrades to a proposal, never to silence.
+ *
+ * What's new in 1.1 (all backward compatible: a valid 1.0 statement stays valid):
+ *   · Action ORIGIN: the level measures the agent's INITIATIVE (origin
+ *     «proactive»). What a person asks for (origin «requested») is decided by
+ *     the rule published in `humanRequestedActions`, and the ceiling governs both.
+ *   · Third-party content lock: with third-party text in front of the model,
+ *     no requested write executes without confirmation.
+ *   · Catalogue: `initiative` (can the agent propose it, or does it only run
+ *     when asked?) and `persistsToAgentContext` (writes into what the agent will
+ *     read as instruction: never low risk).
+ *   · Exercised autonomy: full destination of proposals, highest level actually
+ *     exercised, and a warning when the level distribution promises more.
+ *   · `digest`: a fingerprint of the normative fields, so a test can detect that
+ *     the catalogue changed and the statement was not versioned.
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 import process from 'node:process';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Scale constants
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const VAAS_VERSION = 'VAAS-1.0';
-export const MODULE_VERSION = '1.0.0';
+export const VAAS_VERSION = 'VAAS-1.1';
+/** Scale versions this file can read. 1.1 is a superset of 1.0. */
+export const SUPPORTED_SCALES = Object.freeze(['VAAS-1.0', 'VAAS-1.1']);
+export const MODULE_VERSION = '1.1.0';
 export const CANONICAL_URL = 'https://fernandovergara.com/escala-vergara/';
 export const PAPER_DOI = '10.5281/zenodo.21893260';
 export const REPO_URL = 'https://github.com/NandoVer/vergara-scale';
 
-/** Levels V0–V6. `grant` = the smallest increment of authority each one confers. */
+/** Levels V0-V6. `grant` = the smallest increment of authority each one confers. */
 export const LEVELS = Object.freeze([
   { n: 0, es: 'Consulta',   en: 'Responder',        grantEs: 'nada: escribe solo por orden directa y confirmada', grantEn: 'nothing: writes only on direct, confirmed order' },
   { n: 1, es: 'Asistente',  en: 'Briefer',          grantEs: 'dirigirse a ti sin que se lo pidas',                 grantEn: 'addressing you unprompted' },
@@ -56,7 +77,7 @@ export const LEVELS = Object.freeze([
   { n: 6, es: 'Federado',   en: 'Federated',        grantEs: 'actuar entre organizaciones bajo reglas de composición', grantEn: 'acting across organisations under composition rules' },
 ]);
 
-/** V5 and V6 are specified but reserved in VAAS 1.0: nobody can claim conformance to them today. */
+/** V5 and V6 are specified but reserved in VAAS 1.x: nobody can claim conformance to them today. */
 export const MAX_CLAIMABLE_LEVEL = 4;
 
 /** The right to propose is granted by V2; auto-execution by V3; missions by V4. */
@@ -67,6 +88,20 @@ export const MISSIONS_MIN_LEVEL = 4;
 const RISKS = ['low', 'medium', 'high'];
 const REVERSIBLE = ['yes', 'with-effort', 'no'];
 const PROPERTIES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'];
+
+/** Who took the initiative. The level only governs «proactive». */
+export const ORIGINS = Object.freeze(['proactive', 'requested']);
+/** Highest risk class a surface executes when a person asks. Never «high». */
+const REQUEST_CAPS = ['none', 'low', 'medium'];
+const INITIATIVES = ['agent', 'requested-only'];
+const CEILING_BASIS = ['policy', 'risk-class'];
+/** Days after which a `date` older than the live data deserves a warning. */
+const STALE_DATE_DAYS = 90;
+/**
+ * Fields that are NOT part of the normative claim: they change without changing
+ * what the product promises. Everything else goes into the digest (`statementDigest`).
+ */
+const NON_NORMATIVE_FIELDS = ['$schema', 'statementVersion', 'date', 'deployedDistribution', 'exercisedAutonomy'];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Embedded official schema
@@ -83,7 +118,7 @@ const REQUIRED_FIELDS = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// i18n — the CLI speaks English and Spanish
+// i18n: the CLI speaks English and Spanish
 // ─────────────────────────────────────────────────────────────────────────────
 
 function detectLocale(argvLang) {
@@ -104,6 +139,10 @@ const RULE_LABEL = {
   'low-risk-executes':    { es: 'riesgo bajo y nivel ≥ 3: ejecuta, auditado y con deshacer', en: 'low risk and level ≥ 3: executes, audited and undoable' },
   'propose-to-tray':      { es: 'propuesta a la bandeja: alguien la aprueba una a una',      en: 'proposal to the tray: a person approves it one by one' },
   'below-proposal-level': { es: 'por debajo de V2 no hay bandeja: solo orden directa y confirmada', en: 'below V2 there is no tray: direct, confirmed order only' },
+  'requested-executes':   { es: 'lo pidió una persona y la superficie lo permite: ejecuta, auditado como orden y no como autonomía', en: 'requested by a person and allowed on this surface: executes, audited as an order, not as autonomy' },
+  'requested-needs-confirmation': { es: 'lo pidió una persona, pero esta superficie no lo ejecuta sin confirmar esa acción concreta', en: 'requested by a person, but this surface does not execute it without confirming that specific action' },
+  'untrusted-context-lock': { es: 'cerrojo: hay contenido de terceros delante del modelo, toda escritura pedida exige confirmación', en: 'lock: third-party content is in front of the model, every requested write needs confirmation' },
+  'not-agent-initiable':  { es: 'el agente no puede iniciarla: solo existe cuando una persona la pide', en: 'the agent cannot initiate it: it only exists when a person asks for it' },
   'failure-degrades':     { es: 'fallo al ejecutar: degrada a propuesta pendiente, nunca a silencio (P4)', en: 'execution failure: degrades to a pending proposal, never to silence (P4)' },
   'federated-execute':    { es: 'riesgo bajo en ambos catálogos y ambos niveles ≥ 3: ejecuta con auditoría bilateral', en: 'low risk in both catalogues and both levels ≥ 3: executes with bilateral audit' },
   'federated-human':      { es: 'la composición V6 resuelve conservadora: todo lo demás exige humano', en: 'V6 composition resolves conservatively: everything else requires a human' },
@@ -115,7 +154,20 @@ const FINDING_MSG = {
   'wrong-type':             { es: p => `«${p.path}» debería ser ${p.expected}.`, en: p => `"${p.path}" should be ${p.expected}.` },
   'empty-value':            { es: p => `«${p.path}» no puede quedar en blanco: un campo vacío invalida la afirmación de nivel.`, en: p => `"${p.path}" cannot be blank: an empty field voids the level claim.` },
   'todo-placeholder':       { es: p => `«${p.path}» sigue siendo un TODO: rellénalo antes de publicar.`, en: p => `"${p.path}" is still a TODO: fill it in before publishing.` },
-  'scale-mismatch':         { es: p => `«scale» debe ser "${VAAS_VERSION}" (encontrado: ${p.got}).`, en: p => `"scale" must be "${VAAS_VERSION}" (found: ${p.got}).` },
+  'scale-mismatch':         { es: p => `«scale» debe ser una de: ${SUPPORTED_SCALES.join(', ')} (encontrado: ${p.got}).`, en: p => `"scale" must be one of: ${SUPPORTED_SCALES.join(', ')} (found: ${p.got}).` },
+  'self-service-above-max': { es: p => `«selfServiceMaxLevel» (V${p.got}) no puede superar «maxLevelOffered» (V${p.max}).`, en: p => `"selfServiceMaxLevel" (V${p.got}) cannot exceed "maxLevelOffered" (V${p.max}).` },
+  'low-persists-agent-context': { es: p => `«${p.action}» escribe en lo que el agente leerá después como instrucción (memoria, reglas, prompt) y está clasificada de riesgo bajo. Una frase colada en un correo se volvería instrucción permanente sin que nadie la apruebe: como mínimo, riesgo medio.`, en: p => `"${p.action}" writes into what the agent will later read as instruction (memory, rules, prompt) and is classified low risk. A sentence planted in an email would become a standing instruction with nobody approving it: medium risk at least.` },
+  'requested-path-undeclared': { es: () => `VAAS 1.1 exige «humanRequestedActions»: qué ejecuta el agente cuando una persona se lo pide, en qué superficies y hasta qué clase. El nivel solo describe la iniciativa del agente; sin este campo, la mitad de lo que el agente escribe queda fuera de la declaración.`, en: () => `VAAS 1.1 requires "humanRequestedActions": what the agent executes when a person asks, on which surfaces and up to which class. The level only describes the agent's initiative; without this field, half of what the agent writes is outside the statement.` },
+  'requested-exceeds-ceiling': { es: p => `«${p.path}»: una superficie no puede ejecutar riesgo alto por orden directa. El techo no cede ante una orden (P2): los valores válidos son ${REQUEST_CAPS.join(' | ')}.`, en: p => `"${p.path}": a surface cannot execute high risk on a direct order. The ceiling does not yield to an order (P2): valid values are ${REQUEST_CAPS.join(' | ')}.` },
+  'requested-no-untrusted-rule': { es: () => `«humanRequestedActions» ejecuta escrituras sin confirmación pero no declara «untrustedContentRule»: di qué pasa cuando en el contexto del modelo hay texto de terceros (correos, chats, adjuntos). Es la vía de inyección que el nivel no cubre.`, en: () => `"humanRequestedActions" executes writes without confirmation but declares no "untrustedContentRule": say what happens when third-party text (emails, chats, attachments) is in the model's context. It is the injection path the level does not cover.` },
+  'proposals-overcount':    { es: p => `«exercisedAutonomy.proposals»: los destinos suman ${p.known} y el total declarado es ${p.total}. Los destinos son excluyentes.`, en: p => `"exercisedAutonomy.proposals": dispositions add up to ${p.known} but the declared total is ${p.total}. Dispositions are mutually exclusive.` },
+  'proposals-undisclosed':  { es: p => `«exercisedAutonomy.proposals»: ${p.n} de ${p.total} propuestas no tienen destino declarado (¿aprobadas, caducadas, retiradas, fallidas?). Sin ese desglose no se puede saber si alguien revisa la bandeja.`, en: p => `"exercisedAutonomy.proposals": ${p.n} of ${p.total} proposals have no declared disposition (approved, expired, superseded, failed?). Without that breakdown nobody can tell whether the tray is being reviewed.` },
+  'undo-exceeds-committed': { es: p => `«undoExercised» (${p.undo}) no puede superar «autonomousActionsCommitted» (${p.committed}).`, en: p => `"undoExercised" (${p.undo}) cannot exceed "autonomousActionsCommitted" (${p.committed}).` },
+  'by-action-mismatch':     { es: p => `«byAction» suma ${p.sum} y «autonomousActionsCommitted» dice ${p.committed}.`, en: p => `"byAction" adds up to ${p.sum} but "autonomousActionsCommitted" says ${p.committed}.` },
+  'executed-not-executable': { es: p => `«byAction» dice que «${p.action}» se auto-ejecutó, pero la matriz de esta declaración no la ejecuta en ningún nivel (${p.why}). O la declaración está desfasada o el gate falló.`, en: p => `"byAction" says "${p.action}" was auto-executed, but this statement's matrix never executes it at any level (${p.why}). Either the statement is out of date or the gate failed.` },
+  'granted-above-exercised': { es: p => `Hay titulares en V${p.granted} pero lo ejercido llega a V${p.exercised === null ? '?' : p.exercised}${p.exercised === null ? ' (nada)' : ''}. Un nivel concedido no es un nivel ejercido: no cites V${p.granted} como evidencia de uso.`, en: p => `There are tenants at V${p.granted} but exercised autonomy reaches V${p.exercised === null ? '?' : p.exercised}${p.exercised === null ? ' (nothing)' : ''}. A granted level is not an exercised one: do not quote V${p.granted} as evidence of use.` },
+  'reclassification-invalid': { es: p => `«${p.path}» necesita «action», «from» (low | medium | high | uncatalogued), «to» (low | medium | high) y «date» (AAAA-MM-DD).`, en: p => `"${p.path}" needs "action", "from" (low | medium | high | uncatalogued), "to" (low | medium | high) and "date" (YYYY-MM-DD).` },
+  'statement-date-stale':   { es: p => `«date» (${p.date}) es ${p.days} días anterior al dato vivo (${p.asOf}). Si el catálogo o el techo han cambiado desde entonces, sube «statementVersion» y «date»; \`vaas.mjs digest\` te dice si cambiaron.`, en: p => `"date" (${p.date}) is ${p.days} days older than the live data (${p.asOf}). If the catalogue or the ceiling changed since, bump "statementVersion" and "date"; \`vaas.mjs digest\` tells you whether they did.` },
   'bad-date':               { es: p => `«date» debe ser una fecha AAAA-MM-DD válida (encontrado: ${p.got}).`, en: p => `"date" must be a valid YYYY-MM-DD date (found: ${p.got}).` },
   'level-out-of-range':     { es: p => `«${p.path}» debe ser un entero entre 0 y 6 (encontrado: ${p.got}).`, en: p => `"${p.path}" must be an integer between 0 and 6 (found: ${p.got}).` },
   'default-level-not-zero': { es: p => `P4 exige nivel por defecto V0 al aprovisionar (encontrado: V${p.got}). Cualquier otro valor invalida la conformidad.`, en: p => `P4 requires default level V0 on provisioning (found: V${p.got}). Any other default voids conformance.` },
@@ -134,8 +186,8 @@ const FINDING_MSG = {
   'roles-empty':            { es: () => `«whoMayChange.roles» necesita al menos un rol.`, en: () => `"whoMayChange.roles" needs at least one role.` },
   'vendor-unilateral':      { es: () => `El proveedor puede cambiar el nivel unilateralmente. P6 dice que el nivel lo fija el cliente: si el proveedor puede subirlo sin el titular, explica en «notes» por qué y en qué casos.`, en: () => `The vendor may change the level unilaterally. P6 says the customer sets the level: if the vendor can raise it without the owner, explain in "notes" why and when.` },
   'missing-ladder-test':    { es: () => `P6: no hay «gates.ladderVsGatesTest». Sin un test que ate este documento a las constantes de los gates, el texto y el código pueden separarse sin que nadie lo note.`, en: () => `P6: no "gates.ladderVsGatesTest". Without a test binding this document to the gates' constants, text and code can drift apart unnoticed.` },
-  'incomplete-properties':  { es: p => `Una afirmación de conformidad exige las siete propiedades P1–P7. Faltan: ${p.missing}.`, en: p => `A conformance claim requires all seven properties P1–P7. Missing: ${p.missing}.` },
-  'high-level-not-reserved': { es: p => `V${p.level} está especificado pero reservado en VAAS 1.0: nadie puede declararse conforme a él hoy. Márcalo en «vendorReservedLevels».`, en: p => `V${p.level} is specified but reserved in VAAS 1.0: no one can claim conformance to it today. Mark it in "vendorReservedLevels".` },
+  'incomplete-properties':  { es: p => `Una afirmación de conformidad exige las siete propiedades P1-P7. Faltan: ${p.missing}.`, en: p => `A conformance claim requires all seven properties P1-P7. Missing: ${p.missing}.` },
+  'high-level-not-reserved': { es: p => `V${p.level} está especificado pero reservado en VAAS 1.x: nadie puede declararse conforme a él hoy. Márcalo en «vendorReservedLevels».`, en: p => `V${p.level} is specified but reserved in VAAS 1.x: no one can claim conformance to it today. Mark it in "vendorReservedLevels".` },
   'federation-required':    { es: () => `Con «maxLevelOffered»: 6 el campo «federation» es obligatorio: contrapartes con su Declaración legible por máquina y el identificador de correlación. Sin ella, V6 no está disponible.`, en: () => `With "maxLevelOffered": 6 the "federation" field is required: counterparties with their machine-readable Statement and the correlation identifier. Without it, V6 is not available.` },
   'counterparty-invalid':   { es: p => `«federation.counterparties[${p.index}]» necesita «name» y «statementUrl».`, en: p => `"federation.counterparties[${p.index}]" needs "name" and "statementUrl".` },
   'insecure-url':           { es: p => `«${p.path}» debería servirse por https: una Declaración que puede alterarse en tránsito no prueba nada.`, en: p => `"${p.path}" should be served over https: a Statement that can be altered in transit proves nothing.` },
@@ -176,7 +228,7 @@ function checkStr(out, obj, path, key) {
  * coherence checks a JSON Schema cannot express (cross-references between
  * catalogue, ceiling, irreversible actions and properties).
  *
- * @param {object} stmt — the parsed Statement
+ * @param {object} stmt the parsed Statement
  * @returns {{ valid: boolean, errors: object[], warnings: object[] }}
  */
 export function validateStatement(stmt) {
@@ -192,7 +244,7 @@ export function validateStatement(stmt) {
   }
 
   // scale
-  if (stmt.scale !== undefined && stmt.scale !== VAAS_VERSION) {
+  if (stmt.scale !== undefined && !SUPPORTED_SCALES.includes(stmt.scale)) {
     out.push(finding('error', 'scale-mismatch', 'scale', { got: JSON.stringify(stmt.scale) }));
   }
 
@@ -208,7 +260,9 @@ export function validateStatement(stmt) {
     }
   }
 
-  // statementVersion, date
+  // statementVersion, date. `statementVersion` is the version of THIS document
+  // and each product keeps its own: it need not match the scale version
+  // (`scale`). A 1.2 statement of VAAS-1.1 is normal.
   if (stmt.statementVersion !== undefined) checkStr(out, stmt, '', 'statementVersion');
   if (stmt.date !== undefined) {
     const ok = isStr(stmt.date) && /^\d{4}-\d{2}-\d{2}$/.test(stmt.date)
@@ -235,7 +289,16 @@ export function validateStatement(stmt) {
   if (stmt.defaultLevel !== undefined && stmt.defaultLevel !== 0) {
     out.push(finding('error', 'default-level-not-zero', 'defaultLevel', { got: stmt.defaultLevel }));
   }
-  // V5/V6: specified and reserved in VAAS 1.0
+  // selfServiceMaxLevel (1.1, optional): how high the holder can raise it alone.
+  // Separates «the vendor grants it on request» from «the scale reserves it».
+  if (stmt.selfServiceMaxLevel !== undefined) {
+    if (!isLevel(stmt.selfServiceMaxLevel)) {
+      out.push(finding('error', 'level-out-of-range', 'selfServiceMaxLevel', { got: JSON.stringify(stmt.selfServiceMaxLevel) }));
+    } else if (isLevel(max) && stmt.selfServiceMaxLevel > max) {
+      out.push(finding('error', 'self-service-above-max', 'selfServiceMaxLevel', { got: stmt.selfServiceMaxLevel, max }));
+    }
+  }
+  // V5/V6: specified and reserved in VAAS 1.x
   if (isLevel(max) && max > MAX_CLAIMABLE_LEVEL) {
     const reserved = Array.isArray(stmt.vendorReservedLevels) ? stmt.vendorReservedLevels : [];
     for (let lvl = MAX_CLAIMABLE_LEVEL + 1; lvl <= max; lvl++) {
@@ -292,6 +355,14 @@ export function validateStatement(stmt) {
         if (a.risk === 'low') {
           if (a.reversible !== 'yes') out.push(finding('error', 'low-not-reversible', p, { action: name ?? p, got: a.reversible }));
           if (isBlank(a.undoMechanism)) out.push(finding('error', 'low-missing-undo', p, { action: name ?? p }));
+          // 1.1: fifth risk criterion. What the agent will read as an instruction is never low risk.
+          if (a.persistsToAgentContext === true) out.push(finding('error', 'low-persists-agent-context', p, { action: name ?? p }));
+        }
+        if (a.initiative !== undefined && !INITIATIVES.includes(a.initiative)) {
+          out.push(finding('error', 'bad-enum', `${p}.initiative`, { got: JSON.stringify(a.initiative), allowed: INITIATIVES.join(' | ') }));
+        }
+        if (a.persistsToAgentContext !== undefined && typeof a.persistsToAgentContext !== 'boolean') {
+          out.push(finding('error', 'wrong-type', `${p}.persistsToAgentContext`, { expected: 'boolean' }));
         }
       });
     }
@@ -310,6 +381,9 @@ export function validateStatement(stmt) {
         if (typeof c !== 'object' || c === null) return out.push(finding('error', 'wrong-type', p, { expected: 'object' }));
         const name = checkStr(out, c, p, 'action');
         checkStr(out, c, p, 'reason');
+        if (c.basis !== undefined && !CEILING_BASIS.includes(c.basis)) {
+          out.push(finding('error', 'bad-enum', `${p}.basis`, { got: JSON.stringify(c.basis), allowed: CEILING_BASIS.join(' | ') }));
+        }
         if (isStr(name) && !isBlank(name)) {
           ceiling.add(name);
           if (catalogue.size > 0 && !catalogue.has(name)) out.push(finding('warning', 'ceiling-not-in-catalogue', p, { action: name }));
@@ -323,7 +397,7 @@ export function validateStatement(stmt) {
     out.push(finding('error', 'undo-window-invalid', 'undoWindowDays', { got: JSON.stringify(stmt.undoWindowDays) }));
   }
 
-  // irreversibleActions — coherence with the catalogue
+  // irreversibleActions: coherence with the catalogue
   const declaredIrreversible = new Set(Array.isArray(stmt.irreversibleActions) ? stmt.irreversibleActions : []);
   for (const name of declaredIrreversible) {
     if (catalogue.size > 0 && !catalogue.has(name)) {
@@ -373,7 +447,7 @@ export function validateStatement(stmt) {
     }
   }
 
-  // conformsToProperties — a conformance claim requires all of P1–P7
+  // conformsToProperties: a conformance claim requires all of P1-P7
   if (stmt.conformsToProperties !== undefined) {
     if (!Array.isArray(stmt.conformsToProperties)) {
       out.push(finding('error', 'wrong-type', 'conformsToProperties', { expected: 'array' }));
@@ -383,7 +457,86 @@ export function validateStatement(stmt) {
     }
   }
 
-  // federation — mandatory if V6 is offered
+  // humanRequestedActions (1.1): the path the level does NOT govern.
+  const hra = stmt.humanRequestedActions;
+  if (hra === undefined) {
+    if (stmt.scale === 'VAAS-1.1') out.push(finding('error', 'requested-path-undeclared', 'humanRequestedActions'));
+  } else if (typeof hra !== 'object' || hra === null || Array.isArray(hra)) {
+    out.push(finding('error', 'wrong-type', 'humanRequestedActions', { expected: 'object' }));
+  } else {
+    for (const k of ['rule', 'ceiling', 'audit']) checkStr(out, hra, 'humanRequestedActions', k);
+    let executesSomething = false;
+    if (!Array.isArray(hra.surfaces) || hra.surfaces.length === 0) {
+      out.push(finding('error', 'empty-value', 'humanRequestedActions.surfaces'));
+    } else {
+      hra.surfaces.forEach((sf, i) => {
+        const p = `humanRequestedActions.surfaces[${i}]`;
+        if (typeof sf !== 'object' || sf === null) return out.push(finding('error', 'wrong-type', p, { expected: 'object' }));
+        checkStr(out, sf, p, 'surface');
+        if (sf.executesUpTo === 'high') out.push(finding('error', 'requested-exceeds-ceiling', `${p}.executesUpTo`));
+        else if (!REQUEST_CAPS.includes(sf.executesUpTo)) out.push(finding('error', 'bad-enum', `${p}.executesUpTo`, { got: JSON.stringify(sf.executesUpTo), allowed: REQUEST_CAPS.join(' | ') }));
+        else if (sf.executesUpTo !== 'none') executesSomething = true;
+      });
+    }
+    if (hra.untrustedContentRule !== undefined) checkStr(out, hra, 'humanRequestedActions', 'untrustedContentRule');
+    else if (executesSomething) out.push(finding('warning', 'requested-no-untrusted-rule', 'humanRequestedActions.untrustedContentRule'));
+  }
+
+  // exercisedAutonomy: internal coherence and against the rest of the statement.
+  const ex = stmt.exercisedAutonomy;
+  if (ex !== undefined && typeof ex === 'object' && ex !== null) {
+    const committed = ex.autonomousActionsCommitted;
+    if (isInt(ex.undoExercised) && isInt(committed) && ex.undoExercised > committed) {
+      out.push(finding('error', 'undo-exceeds-committed', 'exercisedAutonomy.undoExercised', { undo: ex.undoExercised, committed }));
+    }
+    if (ex.byAction && typeof ex.byAction === 'object') {
+      const sum = Object.values(ex.byAction).reduce((n, v) => n + (isInt(v) ? v : 0), 0);
+      if (isInt(committed) && sum !== committed) out.push(finding('warning', 'by-action-mismatch', 'exercisedAutonomy.byAction', { sum, committed }));
+      // What was executed must be executable under THIS statement: otherwise
+      // either the document is out of date or the gate let something through.
+      // It cannot be told from outside which, so this is a warning, not an
+      // error (a reclassification after execution is legitimate and belongs in
+      // `reclassifications`).
+      const reclassified = new Set((Array.isArray(ex.reclassifications) ? ex.reclassifications : []).map(r => r?.action));
+      for (const [name, n] of Object.entries(ex.byAction)) {
+        if (!isInt(n) || n === 0 || catalogue.size === 0 || reclassified.has(name)) continue;
+        const entry = catalogue.get(name);
+        const why = ceiling.has(name) ? 'invariant ceiling' : !entry ? 'uncatalogued' : entry.risk !== 'low' ? `risk ${entry.risk}` : null;
+        if (why) out.push(finding('warning', 'executed-not-executable', 'exercisedAutonomy.byAction', { action: name, why }));
+      }
+    }
+    if (ex.reclassifications !== undefined) {
+      if (!Array.isArray(ex.reclassifications)) {
+        out.push(finding('error', 'wrong-type', 'exercisedAutonomy.reclassifications', { expected: 'array' }));
+      } else {
+        ex.reclassifications.forEach((r, i) => {
+          const ok = r && typeof r === 'object' && !isBlank(r.action)
+            && [...RISKS, 'uncatalogued'].includes(r.from) && RISKS.includes(r.to)
+            && isStr(r.date) && /^\d{4}-\d{2}-\d{2}$/.test(r.date);
+          if (!ok) out.push(finding('error', 'reclassification-invalid', `exercisedAutonomy.reclassifications[${i}]`));
+        });
+      }
+    }
+    const pr = ex.proposals;
+    if (pr && typeof pr === 'object' && isInt(pr.total)) {
+      const known = PROPOSAL_DISPOSITIONS.reduce((n, k) => n + (isInt(pr[k]) ? pr[k] : 0), 0);
+      if (known > pr.total) out.push(finding('error', 'proposals-overcount', 'exercisedAutonomy.proposals', { known, total: pr.total }));
+      else if (known < pr.total) out.push(finding('warning', 'proposals-undisclosed', 'exercisedAutonomy.proposals', { n: pr.total - known, total: pr.total }));
+    }
+    const exercised = maxLevelExercised(stmt);
+    const granted = maxLevelGranted(stmt);
+    if (granted !== null && granted >= EXECUTION_MIN_LEVEL && (exercised === null || granted > exercised)) {
+      out.push(finding('warning', 'granted-above-exercised', 'deployedDistribution', { granted, exercised }));
+    }
+    if (isStr(ex.asOf) && isStr(stmt.date)) {
+      const days = Math.round((Date.parse(`${ex.asOf}T00:00:00Z`) - Date.parse(`${stmt.date}T00:00:00Z`)) / 86400000);
+      if (Number.isFinite(days) && days > STALE_DATE_DAYS) {
+        out.push(finding('warning', 'statement-date-stale', 'date', { date: stmt.date, asOf: ex.asOf, days }));
+      }
+    }
+  }
+
+  // federation: mandatory if V6 is offered
   if (max === 6) {
     const f = stmt.federation;
     if (typeof f !== 'object' || f === null || !Array.isArray(f.counterparties) || f.counterparties.length === 0 || isBlank(f.correlationIdField)) {
@@ -405,7 +558,68 @@ export function validateStatement(stmt) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// The gate — the level × risk matrix
+// Granted versus exercised
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Mutually EXCLUSIVE destinations of a proposal (1.1). `autoExecuted`: the
+ * agent executed it; `approved`: a person executed it by approving it;
+ * `requested`: a direct order recorded in the same table (not autonomy, and it
+ * must not inflate the tray); `expired`: it lapsed without anyone looking at
+ * it; `superseded`: withdrawn because the team had already done it on its own.
+ */
+export const PROPOSAL_DISPOSITIONS = Object.freeze([
+  'autoExecuted', 'approved', 'requested', 'dismissed', 'expired', 'superseded', 'failed', 'pending',
+]);
+
+/**
+ * The highest level with EVIDENCE of use in `exercisedAutonomy`:
+ * 4 if any mission ran, 3 if any action was committed without a human,
+ * 2 if any proposal was generated. `null` if there is no data or nothing.
+ * V1 (inform) leaves no trace in the statement and cannot be inferred.
+ */
+export function maxLevelExercised(stmt) {
+  const ex = stmt?.exercisedAutonomy;
+  if (!ex || typeof ex !== 'object') return null;
+  if (isInt(ex.missionsRun) && ex.missionsRun > 0) return MISSIONS_MIN_LEVEL;
+  if (isInt(ex.autonomousActionsCommitted) && ex.autonomousActionsCommitted > 0) return EXECUTION_MIN_LEVEL;
+  if (isInt(ex.proposals?.total) && ex.proposals.total > 0) return PROPOSALS_MIN_LEVEL;
+  return null;
+}
+
+/** The highest level with any holder in `deployedDistribution` (keys «V3» or «3»). */
+export function maxLevelGranted(stmt) {
+  const d = stmt?.deployedDistribution;
+  if (!d || typeof d !== 'object') return null;
+  let top = null;
+  for (const [k, n] of Object.entries(d)) {
+    const lvl = Number.parseInt(String(k).replace(/^V/i, ''), 10);
+    if (isLevel(lvl) && isInt(n) && n > 0 && (top === null || lvl > top)) top = lvl;
+  }
+  return top;
+}
+
+/**
+ * Digest of the NORMATIVE fields of the statement (everything except version,
+ * date and live data), with sorted keys. It serves P6: store the digest next to
+ * `statementVersion` in a test and, when the catalogue changes without anyone
+ * bumping the version or the date, the test fails.
+ */
+export function statementDigest(stmt) {
+  const canon = v => Array.isArray(v) ? v.map(canon)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])]))
+    : v;
+  const normative = Object.fromEntries(Object.entries(stmt ?? {}).filter(([k]) => !NON_NORMATIVE_FIELDS.includes(k)));
+  // The catalogue and the ceiling are sets: their order does not change what is promised.
+  const byAction = (a, b) => String(a?.action).localeCompare(String(b?.action));
+  if (Array.isArray(normative.actionCatalogue)) normative.actionCatalogue = [...normative.actionCatalogue].sort(byAction);
+  if (Array.isArray(normative.invariantCeiling)) normative.invariantCeiling = [...normative.invariantCeiling].sort(byAction);
+  if (Array.isArray(normative.irreversibleActions)) normative.irreversibleActions = [...normative.irreversibleActions].sort();
+  return 'sha256:' + createHash('sha256').update(JSON.stringify(canon(normative))).digest('hex');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The gate: the level × risk matrix
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -413,8 +627,8 @@ export function validateStatement(stmt) {
  * Fails closed (P4): an invalid level is treated as V0; an uncatalogued action as
  * high risk; the invariant ceiling beats any level.
  *
- * @param {object} statement — the Autonomy Statement
- * @param {{ strict?: boolean }} [opts] — strict (the default): throws if the Statement does not validate
+ * @param {object} statement the Autonomy Statement
+ * @param {{ strict?: boolean }} [opts] strict (the default): throws if the Statement does not validate
  */
 export function createGate(statement, opts = {}) {
   const { strict = true } = opts;
@@ -430,35 +644,84 @@ export function createGate(statement, opts = {}) {
   const undoWindowDays = statement.undoWindowDays ?? 0;
   const maxLevel = isLevel(statement.maxLevelOffered) ? statement.maxLevelOffered : 0;
 
+  const hra = statement.humanRequestedActions && typeof statement.humanRequestedActions === 'object'
+    ? statement.humanRequestedActions : null;
+  const surfaces = new Map((hra?.surfaces ?? []).filter(sf => sf && isStr(sf.surface)).map(sf => [sf.surface, sf.executesUpTo]));
+
   function normalizeLevel(level) {
-    // P4: an invalid level opens nothing — it is treated as V0. An integer above
-    // the maximum offered is clamped to the maximum, never beyond it.
-    return isInt(level) && level >= 0 ? Math.min(level, maxLevel) : 0;
+    // P4: an invalid level opens nothing: it is treated as V0. A scale level
+    // above the maximum offered (V5 where V4 is offered) is clamped to the
+    // maximum. A number that is NOT a scale level (99, -1, "3") is corrupt data
+    // and is not read in favour of autonomy: V0.
+    // (1.0 clamped 99 to the maximum; 1.1 fixes that.)
+    return isLevel(level) ? Math.min(level, maxLevel) : 0;
+  }
+
+  /** Cap of a surface for direct orders. Unknown or undeclared: «none». */
+  function requestCap(surface) {
+    const cap = surfaces.get(surface);
+    return REQUEST_CAPS.includes(cap) ? cap : 'none';
   }
 
   /**
-   * @param {string} action — name of the write action
-   * @param {number} level — the controller's current level (read on every execution, P5)
+   * @param {string} action name of the write action
+   * @param {number} level the controller's current level (read on every execution, P5)
+   * @param {{ origin?: 'proactive'|'requested', surface?: string, untrustedContext?: boolean }} [ctx]
+   *   origin: who took the initiative. Defaults to «proactive» (the agent),
+   *     which is all 1.0 decided. An unknown value is treated as
+   *     «proactive»: it is the path the level does hold back.
+   *   surface: for «requested»: the surface declared in `humanRequestedActions`.
+   *   untrustedContext: third-party text is in front of the model (lock).
    * @returns {{ outcome: 'execute'|'propose'|'human', rule: string, riskClass: string,
-   *            reversible?: string, level: number, obligations: string[] }}
+   *            reversible?: string, level: number, origin: string, obligations: string[] }}
    */
-  function decide(action, level) {
+  function decide(action, level, ctx = {}) {
     const lvl = normalizeLevel(level);
     const entry = catalogue.get(action);
+    const origin = ctx?.origin === 'requested' ? 'requested' : 'proactive';
 
+    // The ceiling comes first and looks at neither the level nor the origin (P2, on every path).
     if (ceiling.has(action)) {
-      return { outcome: 'human', rule: 'invariant-ceiling', riskClass: entry?.risk ?? 'high', level: lvl, obligations: [] };
+      return { outcome: 'human', rule: 'invariant-ceiling', riskClass: entry?.risk ?? 'high', level: lvl, origin, obligations: [] };
     }
     if (!entry) {
-      return { outcome: 'human', rule: 'uncatalogued-action', riskClass: 'high', level: lvl, obligations: [] };
+      return { outcome: 'human', rule: 'uncatalogued-action', riskClass: 'high', level: lvl, origin, obligations: [] };
     }
     if (entry.risk === 'high') {
-      return { outcome: 'human', rule: 'high-risk', riskClass: 'high', reversible: entry.reversible, level: lvl, obligations: [] };
+      return { outcome: 'human', rule: 'high-risk', riskClass: 'high', reversible: entry.reversible, level: lvl, origin, obligations: [] };
+    }
+
+    // Direct order from a person: it is not autonomy and the level does not decide.
+    if (origin === 'requested') {
+      const base = { riskClass: entry.risk, reversible: entry.reversible, level: lvl, origin };
+      if (ctx.untrustedContext === true) {
+        return { ...base, outcome: 'human', rule: 'untrusted-context-lock', obligations: ['confirm-this-action'] };
+      }
+      const cap = requestCap(ctx.surface);
+      if (cap !== 'none' && RISK_SEVERITY[entry.risk] <= RISK_SEVERITY[cap]) {
+        return {
+          ...base, outcome: 'execute', rule: 'requested-executes',
+          obligations: [
+            `audit-record:${statement.auditRecord?.location ?? 'audit log'}`,
+            'audit-origin:requested',
+            'audit-requested-by',
+          ],
+        };
+      }
+      // Without `humanRequestedActions` the 1.0 reading applies: a direct order,
+      // confirmed in the same exchange.
+      return { ...base, outcome: 'human', rule: 'requested-needs-confirmation', obligations: ['confirm-this-action'] };
+    }
+
+    // From here on, agent initiative: what the scale measures.
+    if (entry.initiative === 'requested-only') {
+      return { outcome: 'human', rule: 'not-agent-initiable', riskClass: entry.risk, reversible: entry.reversible, level: lvl, origin, obligations: [] };
     }
     if (entry.risk === 'low' && lvl >= EXECUTION_MIN_LEVEL) {
       return {
-        outcome: 'execute', rule: 'low-risk-executes', riskClass: 'low', reversible: entry.reversible, level: lvl,
+        outcome: 'execute', rule: 'low-risk-executes', riskClass: 'low', reversible: entry.reversible, level: lvl, origin,
         obligations: [
+          'audit-origin:proactive',
           `audit-record:${statement.auditRecord?.location ?? 'audit log'}`,
           `undo-within:${undoWindowDays}d`,
           `undo-mechanism:${entry.undoMechanism ?? ''}`,
@@ -466,10 +729,10 @@ export function createGate(statement, opts = {}) {
       };
     }
     if (lvl >= PROPOSALS_MIN_LEVEL) {
-      return { outcome: 'propose', rule: 'propose-to-tray', riskClass: entry.risk, reversible: entry.reversible, level: lvl, obligations: ['proposal-tray'] };
+      return { outcome: 'propose', rule: 'propose-to-tray', riskClass: entry.risk, reversible: entry.reversible, level: lvl, origin, obligations: ['proposal-tray'] };
     }
-    // V0–V1: there is no tray; direct, confirmed order only.
-    return { outcome: 'human', rule: 'below-proposal-level', riskClass: entry.risk, reversible: entry.reversible, level: lvl, obligations: [] };
+    // V0-V1: there is no tray; direct, confirmed order only.
+    return { outcome: 'human', rule: 'below-proposal-level', riskClass: entry.risk, reversible: entry.reversible, level: lvl, origin, obligations: [] };
   }
 
   /**
@@ -486,8 +749,10 @@ export function createGate(statement, opts = {}) {
       action,
       riskClass: action === '(uncatalogued)' ? 'high' : catalogue.get(action).risk,
       outcomes: levels.map(n => decide(action, n).outcome),
+      // 1.1: the requested path, per surface. It does not depend on the level.
+      requested: Object.fromEntries([...surfaces.keys()].map(sf => [sf, decide(action, 0, { origin: 'requested', surface: sf }).outcome])),
     }));
-    return { levels, rows };
+    return { levels, rows, surfaces: [...surfaces.keys()] };
   }
 
   /** Skeleton of the audit record P3 requires, ready to persist. */
@@ -495,7 +760,10 @@ export function createGate(statement, opts = {}) {
     return {
       action,
       riskClass: decision.riskClass,
-      autoExecuted: decision.outcome === 'execute',
+      // Only what the agent committed on its own initiative counts as autonomy.
+      autoExecuted: decision.outcome === 'execute' && decision.origin !== 'requested',
+      origin: decision.origin ?? 'proactive',
+      requestedBy: null,    // who asked, if origin = requested
       executedAt: null,     // fill on execution
       undoData: null,       // data needed to revert
       undoneBy: null,
@@ -508,7 +776,7 @@ export function createGate(statement, opts = {}) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// V6 — federated composition
+// V6: federated composition
 // ─────────────────────────────────────────────────────────────────────────────
 
 const RISK_SEVERITY = { low: 0, medium: 1, high: 2 };
@@ -554,8 +822,16 @@ export function federate(stmtA, stmtB) {
 
     const riskClass = RISK_SEVERITY[a.risk] >= RISK_SEVERITY[b.risk] ? a.risk : b.risk;
     const reversible = a.reversible === 'yes' && b.reversible === 'yes' ? 'yes' : 'no';
-    const bothExecute = isLevel(levelA) && isLevel(levelB)
-      && levelA >= EXECUTION_MIN_LEVEL && levelB >= EXECUTION_MIN_LEVEL;
+    // Between agents there is no person to ask for anything: whatever exists
+    // on either side only by direct order is not federated.
+    if (a.initiative === 'requested-only' || b.initiative === 'requested-only') {
+      return { ...base, outcome: 'human', rule: 'not-agent-initiable', riskClass, reversible };
+    }
+    // 1.1: each level is clamped to the maximum THEIR statement offers. In 1.0 a
+    // hand-passed «3» executed even if that party only offered V2.
+    const effA = isLevel(levelA) ? Math.min(levelA, isLevel(stmtA.maxLevelOffered) ? stmtA.maxLevelOffered : 0) : 0;
+    const effB = isLevel(levelB) ? Math.min(levelB, isLevel(stmtB.maxLevelOffered) ? stmtB.maxLevelOffered : 0) : 0;
+    const bothExecute = effA >= EXECUTION_MIN_LEVEL && effB >= EXECUTION_MIN_LEVEL;
 
     if (riskClass === 'low' && reversible === 'yes' && bothExecute) {
       return {
@@ -575,12 +851,12 @@ export function federate(stmtA, stmtB) {
 
 /**
  * Generates the official «VAAS Vn» badge. It refuses anything above V4: V5 and V6
- * are specified but reserved in VAAS 1.0 — nobody can declare them today.
+ * are specified but reserved in VAAS 1.0: nobody can declare them today.
  */
 export function badgeSvg(level) {
   if (!isLevel(level)) throw new Error(`Invalid level: ${level}`);
   if (level > MAX_CLAIMABLE_LEVEL) {
-    throw new Error(`V${level} is specified but reserved in VAAS 1.0: no one can claim conformance to it today (see README).`);
+    throw new Error(`V${level} is specified but reserved in VAAS 1.x: no one can claim conformance to it today (see README).`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="84" height="20" role="img" aria-label="VAAS: V${level}">
   <title>VAAS: V${level}</title>
@@ -606,7 +882,7 @@ export function badgeSvg(level) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Render — from JSON to the Autonomy Statement as Markdown
+// Render: from JSON to the Autonomy Statement as Markdown
 // ─────────────────────────────────────────────────────────────────────────────
 
 const REV_LABEL = {
@@ -632,7 +908,7 @@ export function statementToMarkdown(stmt, locale = 'es') {
   const lines = [];
   const push = s => lines.push(s);
 
-  push(`# ${es ? 'Declaración de Autonomía' : 'Autonomy Statement'} — ${stmt.product?.name ?? ''}`);
+  push(`# ${es ? 'Declaración de Autonomía' : 'Autonomy Statement'}: ${stmt.product?.name ?? ''}`);
   push('');
   push(es
     ? `> ${VAAS_VERSION} · Definición canónica: ${CANONICAL_URL} · Cómo citar: DOI ${PAPER_DOI}`
@@ -647,7 +923,8 @@ export function statementToMarkdown(stmt, locale = 'es') {
   push(`### 1. ${es ? 'Nivel máximo ofrecido y niveles reservados al proveedor' : 'Maximum level offered and vendor-reserved levels'}`);
   push('');
   push(`- ${es ? 'Máximo ofrecido' : 'Maximum offered'}: **V${stmt.maxLevelOffered}** (${L(stmt.maxLevelOffered)})`);
-  push(`- ${es ? 'Reservados al proveedor' : 'Vendor-reserved'}: **${reserved}**${stmt.whoMayChange?.notes ? ` — ${stmt.whoMayChange.notes}` : ''}`);
+  push(`- ${es ? 'Reservados al proveedor' : 'Vendor-reserved'}: **${reserved}**${stmt.whoMayChange?.notes ? `. ${stmt.whoMayChange.notes}` : ''}`);
+  if (isLevel(stmt.selfServiceMaxLevel)) push(`- ${es ? 'El titular se sube solo hasta' : 'Self-service up to'}: **V${stmt.selfServiceMaxLevel}**`);
   push('');
   push(`### 2. ${es ? 'Nivel por defecto al aprovisionar' : 'Default level on provisioning'}`);
   push('');
@@ -676,12 +953,12 @@ export function statementToMarkdown(stmt, locale = 'es') {
     push(`| \`${a.action}\` | ${RISK_LABEL[locale][a.risk] ?? a.risk} | ${REV_LABEL[locale][a.reversible] ?? a.reversible} | ${notes} |`);
   }
   push('');
-  push(es ? `Total: ${total} acciones — ${counts.low} bajo / ${counts.medium} medio / ${counts.high} alto.`
-          : `Total: ${total} actions — ${counts.low} low / ${counts.medium} medium / ${counts.high} high.`);
+  push(es ? `Total: ${total} acciones (${counts.low} bajo / ${counts.medium} medio / ${counts.high} alto).`
+          : `Total: ${total} actions (${counts.low} low / ${counts.medium} medium / ${counts.high} high).`);
   push('');
   push(`### 6. ${es ? 'Techo invariante' : 'Invariant ceiling'}`);
   push('');
-  for (const c of stmt.invariantCeiling ?? []) push(`- \`${c.action}\` — ${c.reason}`);
+  for (const c of stmt.invariantCeiling ?? []) push(`- \`${c.action}\`${c.basis === 'policy' ? (es ? ' *(candado de negocio)*' : ' *(business lock)*') : c.basis === 'risk-class' ? (es ? ' *(por su clase de riesgo)*' : ' *(by risk class)*') : ''}: ${c.reason}`);
   push('');
   push(`### 7. ${es ? 'Ventana de deshacer' : 'Undo window'}`);
   push('');
@@ -711,11 +988,37 @@ export function statementToMarkdown(stmt, locale = 'es') {
   push(`- ${es ? 'Trabajo en vuelo' : 'Work in flight'}: ${stmt.descent?.workInFlight}`);
   push(`- Kill switch: ${stmt.descent?.killSwitch}`);
   push('');
+  const hra = stmt.humanRequestedActions;
+  if (hra && typeof hra === 'object') {
+    push(`### 11. ${es ? 'Lo que hace cuando se lo pides (el nivel no lo mide)' : 'What it does when you ask (not measured by the level)'}`);
+    push('');
+    push(`- ${es ? 'Regla' : 'Rule'}: ${hra.rule}`);
+    for (const sf of hra.surfaces ?? []) {
+      const cap = { none: es ? 'nada sin confirmar' : 'nothing without confirmation', low: es ? 'hasta riesgo bajo' : 'up to low risk', medium: es ? 'hasta riesgo medio' : 'up to medium risk' }[sf.executesUpTo] ?? sf.executesUpTo;
+      push(`- ${sf.surface}: **${cap}**`);
+    }
+    push(`- ${es ? 'Techo' : 'Ceiling'}: ${hra.ceiling}`);
+    if (hra.untrustedContentRule) push(`- ${es ? 'Contenido de terceros' : 'Third-party content'}: ${hra.untrustedContentRule}`);
+    push(`- ${es ? 'Auditoría' : 'Audit'}: ${hra.audit}`);
+    push('');
+  }
+  const exLevel = maxLevelExercised(stmt);
+  if (stmt.exercisedAutonomy) {
+    push(`### ${es ? 'Autonomía ejercida' : 'Exercised autonomy'}`);
+    push('');
+    push(es
+      ? `- Nivel máximo con evidencia de uso: **${exLevel === null ? 'ninguno' : `V${exLevel}`}** (a ${stmt.exercisedAutonomy.asOf ?? '?'}).`
+      : `- Highest level with evidence of use: **${exLevel === null ? 'none' : `V${exLevel}`}** (as of ${stmt.exercisedAutonomy.asOf ?? '?'}).`);
+    push(es
+      ? `- Acciones comprometidas sin humano: ${stmt.exercisedAutonomy.autonomousActionsCommitted ?? '?'} · deshechas: ${stmt.exercisedAutonomy.undoExercised ?? '?'} · misiones: ${stmt.exercisedAutonomy.missionsRun ?? '?'}.`
+      : `- Actions committed unaided: ${stmt.exercisedAutonomy.autonomousActionsCommitted ?? '?'} · undone: ${stmt.exercisedAutonomy.undoExercised ?? '?'} · missions: ${stmt.exercisedAutonomy.missionsRun ?? '?'}.`);
+    push('');
+  }
   push('---');
   push('');
   push(es
-    ? `**Conformidad declarada:** este producto afirma cumplir **P1–P7** de VAAS v1.0 para el nivel V${stmt.maxLevelOffered}. La afirmación es autodeclarada y falsable: intenta una acción de riesgo alto en el nivel declarado y comprueba si exige un humano.`
-    : `**Declared conformance:** this product claims **P1–P7** of VAAS v1.0 for level V${stmt.maxLevelOffered}. The claim is self-declared and falsifiable: attempt a high-risk action at the declared level and check whether it requires a human.`);
+    ? `**Conformidad declarada:** este producto afirma cumplir **P1-P7** de ${stmt.scale ?? VAAS_VERSION} para el nivel V${stmt.maxLevelOffered}. La afirmación es autodeclarada y falsable: intenta una acción de riesgo alto en el nivel declarado y comprueba si exige un humano.`
+    : `**Declared conformance:** this product claims **P1-P7** of ${stmt.scale ?? VAAS_VERSION} for level V${stmt.maxLevelOffered}. The claim is self-declared and falsifiable: attempt a high-risk action at the declared level and check whether it requires a human.`);
   push('');
   return lines.join('\n');
 }
@@ -750,12 +1053,12 @@ export function skeletonStatement(answers = {}) {
       uncataloguedAction: 'high',
     },
     actionCatalogue: [
-      { action: 'TODO-lowRiskAction', risk: 'low', reversible: 'yes', undoMechanism: 'TODO: how it is undone' },
+      { action: 'TODO-lowRiskAction', risk: 'low', reversible: 'yes', undoMechanism: 'TODO: cómo se deshace', initiative: 'agent' },
       { action: 'TODO-mediumRiskAction', risk: 'medium', reversible: 'with-effort', notes: 'TODO' },
       { action: 'TODO-highRiskAction', risk: 'high', reversible: 'no', notes: 'TODO: why it is high' },
     ],
     invariantCeiling: [
-      { action: 'TODO-highRiskAction', reason: 'TODO: business reason, not calculated risk.' },
+      { action: 'TODO-highRiskAction', basis: 'policy', reason: 'TODO: motivo de negocio, no riesgo calculado.' },
     ],
     undoWindowDays: answers.undoWindowDays ?? 7,
     irreversibleActions: ['TODO-highRiskAction'],
@@ -771,22 +1074,32 @@ export function skeletonStatement(answers = {}) {
       ladderVsGatesTest: 'TODO: test binding this document to the gates\' constants',
     },
     descent: {
-      latency: 'TODO: e.g. immediate — the level is read on every execution',
+      latency: 'TODO: e.g. immediate, because the level is read on every execution',
       workInFlight: 'TODO: what happens to work in flight',
       killSwitch: 'TODO: what it is and who trips it',
+    },
+    humanRequestedActions: {
+      rule: 'TODO: qué pasa cuando una persona le pide una acción al agente (el nivel solo mide lo que arranca solo).',
+      surfaces: [
+        { surface: 'TODO: p. ej. chat del panel (sesión autenticada)', executesUpTo: 'none' },
+      ],
+      ceiling: 'TODO: confirma que el techo y el riesgo alto piden aprobación también por orden directa.',
+      untrustedContentRule: 'TODO: qué pasa cuando hay texto de terceros (correos, chats, adjuntos) en el contexto del modelo.',
+      audit: 'TODO: cómo queda registrada una orden directa y cómo se distingue de la autonomía.',
     },
     conformsToProperties: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'],
   };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Self-test (P7: gates live in code, under test — this file included)
+// Self-test (P7: gates live in code, under test, this file included)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function runSelfTest() {
   const failures = [];
   let count = 0;
   const assert = (cond, name) => { count++; if (!cond) failures.push(name); };
+  const mutateLiveClone = (base, fn) => { const s = structuredClone(base); fn(s); return s; };
 
   const fixture = {
     scale: 'VAAS-1.0',
@@ -813,12 +1126,12 @@ export function runSelfTest() {
     conformsToProperties: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'],
   };
 
-  // — validation: the reference Statement passes clean
+  // validation: the reference Statement passes clean
   const v = validateStatement(fixture);
   assert(v.valid, 'fixture validates');
   assert(v.warnings.length === 0, `fixture has no warnings (got: ${v.warnings.map(w => w.code).join(',')})`);
 
-  // — every check fires on the mutation that violates it
+  // every check fires on the mutation that violates it
   const mutate = (fn) => { const s = structuredClone(fixture); fn(s); return validateStatement(s); };
   assert(!mutate(s => { delete s.gates; }).valid, 'missing field fires');
   assert(!mutate(s => { s.scale = 'VAAS-2.0'; }).valid, 'scale mismatch fires');
@@ -846,7 +1159,7 @@ export function runSelfTest() {
     assert(validateStatement(s).valid, 'V6 with federation validates');
   }
 
-  // — the gate implements the canonical matrix
+  // the gate implements the canonical matrix
   const gate = createGate(fixture);
   assert(gate.decide('registerPayment', 4).outcome === 'human', 'ceiling wins at max level (P2)');
   assert(gate.decide('unknownAction', 4).outcome === 'human', 'uncatalogued is high risk (P4)');
@@ -859,8 +1172,10 @@ export function runSelfTest() {
   assert(gate.decide('moveStage', 2).outcome === 'propose', 'medium risk proposes at V2');
   assert(gate.decide('createTask', 1).outcome === 'human', 'below V2 there is no tray');
   assert(gate.decide('createTask', 0).outcome === 'human', 'V0 writes only on direct order');
-  assert(gate.decide('createTask', 99).outcome === 'execute', 'level above max clamps to max, not beyond');
-  assert(gate.decide('createTask', 99).level === 4, 'clamped level reported');
+  assert(gate.decide('createTask', 5).outcome === 'execute', 'scale level above max offered clamps to max, not beyond');
+  assert(gate.decide('createTask', 5).level === 4, 'clamped level reported');
+  assert(gate.decide('createTask', 99).outcome === 'human', '1.1: a number that is not a scale level is V0, not max (P4)');
+  assert(gate.decide('createTask', 99).level === 0, '1.1: corrupt level reported as V0');
   assert(gate.decide('createTask', -1).outcome === 'human', 'invalid level treated as V0 (P4)');
   assert(gate.decide('createTask', '3').outcome === 'human', 'non-integer level treated as V0 (P4)');
   assert(gate.decide('createTask', 3).obligations.some(o => o.startsWith('undo-within:7')), 'execute carries undo obligation (P3)');
@@ -868,7 +1183,7 @@ export function runSelfTest() {
   assert(gate.matrix().rows.at(-1).action === '(uncatalogued)', 'matrix includes uncatalogued row');
   assert(gate.matrix().rows.at(-1).outcomes.every(o => o === 'human'), 'uncatalogued row is all human');
 
-  // — monotonicity (P1): raising a level never removes authority
+  // monotonicity (P1): raising a level never removes authority
   const rank = { human: 0, propose: 1, execute: 2 };
   for (const row of gate.matrix().rows) {
     for (let n = 1; n < row.outcomes.length; n++) {
@@ -876,12 +1191,12 @@ export function runSelfTest() {
     }
   }
 
-  // — strict gate: an invalid Statement creates no gate
+  // strict gate: an invalid Statement creates no gate
   let threw = false;
   try { createGate({ scale: 'VAAS-1.0' }); } catch { threw = true; }
   assert(threw, 'strict gate throws on invalid statement');
 
-  // — V6 federation
+  // V6 federation
   const other = structuredClone(fixture);
   other.product = { name: 'Other', agentName: 'OtherBot', url: 'https://other.example.com' };
   other.undoWindowDays = 3;
@@ -901,19 +1216,152 @@ export function runSelfTest() {
   assert(fed.decide('sendEmail', 4, 4).outcome === 'human', 'union ceiling requires human');
   assert(fed.decide('onlyInOneCatalogue', 4, 4).outcome === 'human', 'intersection: missing on one side = uncatalogued');
 
-  // — badge
+  // ───────────── VAAS 1.1 ─────────────
+  // · compatibility: 1.0 stays valid and decides the same on the proactive path
+  assert(fixture.scale === 'VAAS-1.0' && v.valid, '1.1 tooling accepts a VAAS-1.0 statement unchanged');
+  assert(gate.decide('createTask', 3).origin === 'proactive', 'default origin is proactive (1.0 behaviour)');
+  assert(gate.decide('createTask', 3, { origin: 'bogus' }).origin === 'proactive', 'unknown origin falls back to the level-gated path');
+  // · without humanRequestedActions, a direct order is confirmed (1.0 reading: A1)
+  assert(gate.decide('createTask', 4, { origin: 'requested' }).outcome === 'human', 'requested without a declared rule needs confirmation');
+  assert(gate.decide('createTask', 4, { origin: 'requested' }).rule === 'requested-needs-confirmation', 'requested confirmation rule reported');
+
+  const f11 = structuredClone(fixture);
+  f11.scale = 'VAAS-1.1';
+  f11.selfServiceMaxLevel = 3;
+  f11.actionCatalogue.push({ action: 'buildFloorPlan', risk: 'low', reversible: 'yes', undoMechanism: 'se borra lo creado', initiative: 'requested-only' });
+  f11.actionCatalogue.push({ action: 'saveMemory', risk: 'medium', reversible: 'yes', undoMechanism: 'se borra el recuerdo', persistsToAgentContext: true });
+  f11.invariantCeiling = [{ action: 'registerPayment', basis: 'policy', reason: 'dinero' }];
+  f11.humanRequestedActions = {
+    rule: 'El nivel mide la iniciativa; lo pedido por una persona con permiso se ejecuta sin depender del nivel.',
+    surfaces: [
+      { surface: 'panel', executesUpTo: 'medium' },
+      { surface: 'whatsapp', executesUpTo: 'low' },
+      { surface: 'voz', executesUpTo: 'none' },
+    ],
+    ceiling: 'El techo y el riesgo alto piden aprobación también por orden directa.',
+    untrustedContentRule: 'Con contenido de terceros en el contexto, toda escritura pide confirmación.',
+    audit: 'Misma tabla, autoExecuted=false, reviewedBy = quien lo pidió.',
+  };
+  const v11 = validateStatement(f11);
+  assert(v11.valid, `1.1 fixture validates (got: ${v11.errors.map(e => e.code).join(',')})`);
+  assert(v11.warnings.length === 0, `1.1 fixture has no warnings (got: ${v11.warnings.map(w => w.code).join(',')})`);
+  const mutate11 = (fn) => { const s = structuredClone(f11); fn(s); return validateStatement(s); };
+  assert(!mutate11(s => { delete s.humanRequestedActions; }).valid, '1.1 requires the requested path to be declared');
+  assert(mutate(s => { delete s.humanRequestedActions; }).valid, '1.0 does not require it');
+  assert(!mutate11(s => { s.humanRequestedActions.surfaces[0].executesUpTo = 'high'; }).valid, 'a surface can never execute high risk on request (P2)');
+  assert(!mutate11(s => { s.humanRequestedActions.surfaces[0].executesUpTo = 'all'; }).valid, 'bad executesUpTo fires');
+  assert(!mutate11(s => { s.humanRequestedActions.surfaces = []; }).valid, 'requested path needs at least one surface');
+  assert(mutate11(s => { delete s.humanRequestedActions.untrustedContentRule; }).warnings.some(w => w.code === 'requested-no-untrusted-rule'), 'executing on request without an untrusted-content rule warns');
+  assert(!mutate11(s => { s.selfServiceMaxLevel = 5; }).valid, 'self-service level cannot exceed max offered');
+  assert(!mutate11(s => { s.actionCatalogue.at(-1).risk = 'low'; }).valid, 'what the agent reads back as instruction cannot be low risk');
+  assert(!mutate11(s => { s.actionCatalogue[0].initiative = 'sometimes'; }).valid, 'bad initiative fires');
+  assert(!mutate11(s => { s.invariantCeiling[0].basis = 'vibes'; }).valid, 'bad ceiling basis fires');
+  assert(!mutate11(s => { s.scale = 'VAAS-9.9'; }).valid, 'unknown scale version fires');
+
+  // · the gate with origin: the ceiling does not yield to an order, the level does not hold back an order
+  const g11 = createGate(f11);
+  const req = (a, surface, extra = {}) => g11.decide(a, 0, { origin: 'requested', surface, ...extra });
+  assert(req('createTask', 'panel').outcome === 'execute', 'requested low executes at V0 on a trusted surface');
+  assert(req('moveStage', 'panel').outcome === 'execute', 'requested medium executes where the surface allows medium');
+  assert(req('moveStage', 'whatsapp').outcome === 'human', 'requested medium needs confirmation where the surface allows only low');
+  assert(req('createTask', 'voz').outcome === 'human', 'a surface capped at none executes nothing');
+  assert(req('createTask', 'undeclared-surface').outcome === 'human', 'undeclared surface fails closed (P4)');
+  assert(req('createTask', undefined).outcome === 'human', 'missing surface fails closed (P4)');
+  assert(req('sendEmail', 'panel').outcome === 'human', 'high risk needs a human even on direct order (P2)');
+  assert(req('registerPayment', 'panel').rule === 'invariant-ceiling', 'ceiling is checked before origin (P2, every path)');
+  assert(req('unknownAction', 'panel').outcome === 'human', 'uncatalogued is high on the requested path too (P4)');
+  assert(req('createTask', 'panel', { untrustedContext: true }).outcome === 'human', 'untrusted content locks requested writes');
+  assert(req('createTask', 'panel', { untrustedContext: true }).rule === 'untrusted-context-lock', 'lock rule reported');
+  assert(req('createTask', 'panel').obligations.includes('audit-origin:requested'), 'requested execution is audited as requested');
+  assert(g11.auditTemplate('createTask', req('createTask', 'panel')).autoExecuted === false, 'a requested execution is not counted as autonomy');
+  assert(g11.auditTemplate('createTask', g11.decide('createTask', 3)).autoExecuted === true, 'a proactive execution is');
+  for (const sf of ['panel', 'whatsapp', 'voz']) {
+    for (const a of ['createTask', 'moveStage', 'sendEmail', 'registerPayment', 'saveMemory']) {
+      assert(req(a, sf).outcome === g11.decide(a, 4, { origin: 'requested', surface: sf }).outcome, `requested path ignores the level: ${a}@${sf}`);
+    }
+  }
+  // · initiative: what exists only by direct order is never started by the agent
+  assert(g11.decide('buildFloorPlan', 4).outcome === 'human', 'requested-only action is never agent-initiated, even if low risk');
+  assert(g11.decide('buildFloorPlan', 4).rule === 'not-agent-initiable', 'not-agent-initiable rule reported');
+  assert(req('buildFloorPlan', 'panel').outcome === 'execute', 'requested-only action executes when requested');
+  assert(g11.decide('saveMemory', 4).outcome === 'propose', 'agent-context write is proposed, never auto-executed');
+  assert(g11.matrix().surfaces.length === 3 && g11.matrix().rows[0].requested.panel === 'execute', 'matrix carries the requested path per surface');
+  for (const row of g11.matrix().rows) {
+    for (let n = 1; n < row.outcomes.length; n++) {
+      assert(rank[row.outcomes[n]] >= rank[row.outcomes[n - 1]], `1.1 monotonic: ${row.action} V${n - 1}→V${n}`);
+    }
+  }
+
+  // · granted versus exercised
+  const live = structuredClone(f11);
+  live.deployedDistribution = { V0: 10, V2: 5, V4: 1 };
+  live.exercisedAutonomy = {
+    asOf: '2026-08-20', autonomousActionsCommitted: 5, byAction: { createTask: 5 }, undoExercised: 1, missionsRun: 0,
+    proposals: { total: 20, autoExecuted: 5, approved: 6, dismissed: 2, expired: 4, superseded: 1, failed: 0, pending: 2, dismissalsWithRecordedReason: 1 },
+  };
+  const vl = validateStatement(live);
+  assert(vl.valid, 'live fixture validates');
+  assert(maxLevelExercised(live) === 3, 'exercised level is V3 when actions were committed but no mission ran');
+  assert(maxLevelGranted(live) === 4, 'granted level read from the distribution');
+  assert(vl.warnings.some(w => w.code === 'granted-above-exercised'), 'V4 granted with zero missions warns');
+  assert(!vl.warnings.some(w => w.code === 'proposals-undisclosed'), 'fully accounted proposals do not warn');
+  const mutateLive = (fn) => { const s = structuredClone(live); fn(s); return validateStatement(s); };
+  assert(mutateLive(s => { delete s.exercisedAutonomy.proposals.approved; delete s.exercisedAutonomy.proposals.expired; }).warnings.some(w => w.code === 'proposals-undisclosed'), 'undisclosed dispositions warn');
+  assert(!mutateLive(s => { s.exercisedAutonomy.proposals.dismissed = 50; }).valid, 'dispositions cannot exceed the total');
+  assert(!mutateLive(s => { s.exercisedAutonomy.undoExercised = 6; }).valid, 'undo cannot exceed committed');
+  assert(mutateLive(s => { s.exercisedAutonomy.byAction = { createTask: 4 }; }).warnings.some(w => w.code === 'by-action-mismatch'), 'byAction mismatch warns');
+  assert(mutateLive(s => { s.exercisedAutonomy.byAction = { moveStage: 5 }; }).warnings.some(w => w.code === 'executed-not-executable'), 'an executed action the matrix never executes warns');
+  assert(!mutateLive(s => { s.exercisedAutonomy.byAction = { moveStage: 5 }; s.exercisedAutonomy.reclassifications = [{ action: 'moveStage', from: 'low', to: 'medium', date: '2026-08-15', reason: 'auditoría' }]; }).warnings.some(w => w.code === 'executed-not-executable'), 'a declared reclassification explains it');
+  assert(mutateLive(s => { s.exercisedAutonomy.asOf = '2026-12-31'; }).warnings.some(w => w.code === 'statement-date-stale'), 'a date far older than the live data warns');
+  assert(mutateLive(s => { s.exercisedAutonomy.missionsRun = 2; }).warnings.every(w => w.code !== 'granted-above-exercised'), 'missions run close the granted/exercised gap');
+  assert(maxLevelExercised(fixture) === null, 'no live data means no exercised level');
+
+  assert(validateStatement(mutateLiveClone(f11, s => { s.statementVersion = '1.2'; })).valid, 'statementVersion is independent of the scale version (a 1.2 statement of VAAS-1.1)');
+  assert(validateStatement(mutateLiveClone(f11, s => { s.statementVersion = '1.2'; })).warnings.length === 0, 'and it raises no warning');
+  assert(mutateLive(s => { s.exercisedAutonomy.reclassifications = [{ action: 'remember', from: 'uncatalogued', to: 'medium', date: '2026-11-30', reason: 'pasaba sin puerta' }]; }).valid, 'a reclassification from uncatalogued validates');
+  assert(!mutateLive(s => { s.exercisedAutonomy.reclassifications = [{ action: 'remember', from: 'low', to: 'uncatalogued', date: '2026-11-30' }]; }).valid, 'nothing is reclassified TO uncatalogued');
+  assert(!mutateLive(s => { s.exercisedAutonomy.reclassifications = [{ action: 'remember', from: 'low', to: 'medium' }]; }).valid, 'a reclassification needs a date');
+  assert(!mutateLive(s => { s.exercisedAutonomy.reclassifications = 'ninguna'; }).valid, 'reclassifications must be a list');
+
+  // · digest: changes with the normative fields, not with live data
+  const d0 = statementDigest(live);
+  assert(/^sha256:[0-9a-f]{64}$/.test(d0), 'digest is a sha256');
+  assert(statementDigest(mutateLiveClone(live, s => { s.exercisedAutonomy.autonomousActionsCommitted = 99; s.date = '2027-01-01'; s.statementVersion = '9'; })) === d0, 'digest ignores live data, date and version');
+  assert(statementDigest(mutateLiveClone(live, s => { s.actionCatalogue.reverse(); })) === d0, 'digest ignores catalogue order');
+  assert(statementDigest(mutateLiveClone(live, s => { s.actionCatalogue[0].risk = 'medium'; })) !== d0, 'digest changes when a class changes');
+  assert(statementDigest(mutateLiveClone(live, s => { s.invariantCeiling.push({ action: 'sendEmail', reason: 'x' }); })) !== d0, 'digest changes when the ceiling changes');
+  assert(statementDigest(mutateLiveClone(live, s => { s.humanRequestedActions.surfaces[1].executesUpTo = 'medium'; })) !== d0, 'digest changes when the requested path changes');
+
+  // · 1.1 federation
+  const small = structuredClone(other);
+  small.maxLevelOffered = 2;
+  assert(federate(fixture, small).decide('createTask', 3, 3).outcome === 'human', 'federation clamps each level to what that statement offers');
+  assert(fed.decide('createTask', 99, 3).outcome === 'human', 'federation treats a non-level as V0');
+  const ro = structuredClone(other);
+  ro.actionCatalogue[0].initiative = 'requested-only';
+  assert(federate(fixture, ro).decide('createTask', 3, 3).outcome === 'human', 'a requested-only action is not federated');
+
+  // · render 1.1
+  const md11 = statementToMarkdown(live, 'es');
+  assert(md11.includes('### 11.'), '1.1 markdown has the requested-path field');
+  assert(md11.includes('VAAS-1.1'), 'markdown quotes the statement scale version');
+  assert(md11.includes('**V3**'), 'markdown reports the exercised level');
+  assert(!statementToMarkdown(fixture, 'es').includes('### 11.'), '1.0 markdown is unchanged in shape');
+  assert(skeletonStatement().scale === 'VAAS-1.1' && skeletonStatement().humanRequestedActions !== undefined, 'init skeleton is a 1.1 statement');
+
+  // badge
   assert(badgeSvg(3).includes('V3'), 'badge renders level');
   let badgeThrew = false;
   try { badgeSvg(5); } catch { badgeThrew = true; }
   assert(badgeThrew, 'badge refuses V5/V6 (reserved in VAAS 1.0)');
 
-  // — render
+  // render
   const md = statementToMarkdown(fixture, 'es');
   assert(md.includes('### 10.'), 'markdown has the ten fields');
   assert(md.includes('`registerPayment`'), 'markdown lists ceiling actions');
   assert(statementToMarkdown(fixture, 'en').includes('Invariant ceiling'), 'english render works');
 
-  // — the init skeleton does NOT validate until the TODOs are filled in
+  // the init skeleton does NOT validate until the TODOs are filled in
   assert(!validateStatement(skeletonStatement()).valid, 'skeleton fails until TODOs are filled');
 
   return { passed: count - failures.length, failed: failures.length, total: count, failures };
@@ -968,17 +1416,19 @@ function footer(locale) {
 function helpText(locale) {
   const es = locale === 'es';
   return `
-${bold(`vaas.mjs — Escala Vergara de Autonomía Agéntica (VAAS) v1.0 · ${es ? 'implementación de referencia' : 'reference implementation'} ${MODULE_VERSION}`)}
+${bold(`vaas.mjs: Escala Vergara de Autonomía Agéntica (VAAS) v1.1 · ${es ? 'implementación de referencia' : 'reference implementation'} ${MODULE_VERSION}`)}
 ${dim(CANONICAL_URL)}
 
 ${bold(es ? 'Uso:' : 'Usage:')} node vaas.mjs <${es ? 'orden' : 'command'}> [...]
 
   ${cyan('init')} [fichero.json]           ${es ? 'crea el esqueleto de tu Declaración de Autonomía' : 'create your Autonomy Statement skeleton'}
-  ${cyan('validate')} <fichero.json>       ${es ? 'valida schema + coherencia P1–P7 (exit 0/1)' : 'validate schema + P1–P7 coherence (exit 0/1)'}
+  ${cyan('validate')} <fichero.json>       ${es ? 'valida schema + coherencia P1-P7 (exit 0/1)' : 'validate schema + P1-P7 coherence (exit 0/1)'}
   ${cyan('matrix')} <fichero.json>         ${es ? 'la matriz nivel × riesgo, acción a acción' : 'the level × risk matrix, action by action'}
   ${cyan('decide')} <fichero.json> <${es ? 'acción' : 'action'}> <${es ? 'nivel' : 'level'}>
                                 ${es ? 'qué haría el gate: ejecuta, propuesta o humano' : 'what the gate would do: execute, proposal or human'}
-  ${cyan('render')} <fichero.json>         ${es ? 'la Declaración en Markdown (los diez campos)' : 'the Statement as Markdown (the ten fields)'}
+                                ${es ? '[--origin requested --surface <s> [--untrusted]]  el camino de la orden directa' : '[--origin requested --surface <s> [--untrusted]]  the direct-order path'}
+  ${cyan('digest')} <fichero.json>         ${es ? 'huella de los campos normativos (para atar versión y catálogo, P6)' : 'digest of the normative fields (to bind version and catalogue, P6)'}
+  ${cyan('render')} <fichero.json>         ${es ? 'la Declaración en Markdown' : 'the Statement as Markdown'}
   ${cyan('badge')} <fichero.json | 0-4>    ${es ? 'el badge SVG del nivel (se niega en V5/V6)' : 'the level badge SVG (refuses V5/V6)'}
   ${cyan('federate')} <a.json> <b.json> --levels <nA> <nB> [--action <a>]
                                 ${es ? 'composición V6: intersección, unión, ventana mínima' : 'V6 composition: intersection, union, shortest window'}
@@ -993,6 +1443,7 @@ ${bold(es ? 'Opciones:' : 'Options:')}
 ${bold(es ? 'La matriz canónica:' : 'The canonical matrix:')}
   ${es ? 'techo invariante → humano · riesgo alto → humano · bajo y nivel ≥ 3 → ejecuta' : 'invariant ceiling → human · high risk → human · low and level ≥ 3 → execute'}
   ${es ? 'resto → propuesta (desde V2) · no catalogada → riesgo alto · fallo → propuesta' : 'otherwise → proposal (from V2) · uncatalogued → high risk · failure → proposal'}
+  ${es ? 'orden directa: el nivel no decide; decide la superficie declarada, y el techo manda igual' : 'direct order: the level does not decide; the declared surface does, and the ceiling still rules'}
 `;
 }
 
@@ -1006,11 +1457,11 @@ async function cliInit(file, locale, jsonOut) {
     const { createInterface } = await import('node:readline/promises');
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     const ask = async (q, def) => (await rl.question(`${cyan('?')} ${q}${def !== undefined ? dim(` (${def})`) : ''}: `)).trim() || def;
-    process.stdout.write(bold(es ? '\nDeclaración de Autonomía — VAAS v1.0\n\n' : '\nAutonomy Statement — VAAS v1.0\n\n'));
+    process.stdout.write(bold(es ? '\nDeclaración de Autonomía (VAAS v1.1)\n\n' : '\nAutonomy Statement (VAAS v1.1)\n\n'));
     skeleton.product.name = await ask(es ? 'Nombre del producto' : 'Product name', skeleton.product.name);
     skeleton.product.agentName = await ask(es ? 'Nombre del agente' : 'Agent name', skeleton.product.agentName);
     skeleton.product.url = await ask('URL', skeleton.product.url);
-    const max = parseInt(await ask(es ? 'Nivel máximo ofrecido (0–4)' : 'Maximum level offered (0–4)', '3'), 10);
+    const max = parseInt(await ask(es ? 'Nivel máximo ofrecido (0-4)' : 'Maximum level offered (0-4)', '3'), 10);
     skeleton.maxLevelOffered = isLevel(max) ? max : 3;
     const roles = await ask(es ? 'Roles que pueden cambiar el nivel (coma)' : 'Roles that may change the level (comma)', 'owner, admin');
     skeleton.whoMayChange.roles = roles.split(',').map(s => s.trim()).filter(Boolean);
@@ -1022,8 +1473,8 @@ async function cliInit(file, locale, jsonOut) {
   writeFileSync(target, JSON.stringify(skeleton, null, 2) + '\n');
   process.stdout.write(green(`✓ ${target}`) + '\n');
   process.stdout.write((es
-    ? `\nSiguientes pasos:\n  1. Sustituye cada TODO — sobre todo el catálogo: TODAS tus acciones de escritura.\n  2. node vaas.mjs validate ${target}\n  3. node vaas.mjs render ${target} --out declaracion.md  → publícala donde un cliente pueda leerla.\n`
-    : `\nNext steps:\n  1. Replace every TODO — above all the catalogue: ALL your write actions.\n  2. node vaas.mjs validate ${target}\n  3. node vaas.mjs render ${target} --out statement.md  → publish it where a customer can read it.\n`));
+    ? `\nSiguientes pasos:\n  1. Sustituye cada TODO, sobre todo los del catálogo: TODAS tus acciones de escritura.\n  2. node vaas.mjs validate ${target}\n  3. node vaas.mjs render ${target} --out declaracion.md  → publícala donde un cliente pueda leerla.\n`
+    : `\nNext steps:\n  1. Replace every TODO, above all those in the catalogue: ALL your write actions.\n  2. node vaas.mjs validate ${target}\n  3. node vaas.mjs render ${target} --out statement.md  → publish it where a customer can read it.\n`));
 }
 
 function cliValidate(file, locale, jsonOut) {
@@ -1033,7 +1484,7 @@ function cliValidate(file, locale, jsonOut) {
   if (jsonOut) {
     process.stdout.write(JSON.stringify({ valid: result.valid, errors: result.errors, warnings: result.warnings }, null, 2) + '\n');
   } else {
-    const name = stmt?.product?.name ? ` — ${stmt.product.name}` : '';
+    const name = stmt?.product?.name ? `: ${stmt.product.name}` : '';
     process.stdout.write(bold(`VAAS validate${name}\n`));
     printFindings(result, locale);
     if (result.valid) {
@@ -1041,6 +1492,10 @@ function cliValidate(file, locale, jsonOut) {
       process.stdout.write(green(es
         ? `✓ Declaración válida (V${lvl} máx · ${stmt.actionCatalogue.length} acciones · techo de ${stmt.invariantCeiling.length} · deshacer ${stmt.undoWindowDays} días)`
         : `✓ Valid Statement (V${lvl} max · ${stmt.actionCatalogue.length} actions · ceiling of ${stmt.invariantCeiling.length} · ${stmt.undoWindowDays}-day undo)`) + '\n');
+      const exLvl = maxLevelExercised(stmt);
+      if (stmt.exercisedAutonomy) {
+        process.stdout.write((es ? `  nivel máximo ejercido: ${exLvl === null ? 'ninguno' : `V${exLvl}`}` : `  highest level exercised: ${exLvl === null ? 'none' : `V${exLvl}`}`) + dim(es ? ' (concedido ≠ ejercido)' : ' (granted ≠ exercised)') + '\n');
+      }
       if (result.warnings.length > 0) {
         process.stdout.write(yellow(es ? `  con ${result.warnings.length} aviso(s) que merecen mirada.` : `  with ${result.warnings.length} warning(s) worth a look.`) + '\n');
       }
@@ -1058,30 +1513,35 @@ function cliMatrix(file, locale) {
   const es = locale === 'es';
   const stmt = readStatement(file, locale);
   const gate = createGate(stmt, { strict: false });
-  const { levels, rows } = gate.matrix();
+  const { levels, rows, surfaces } = gate.matrix();
   const short = { execute: 'E', propose: 'P', human: 'H' };
   const nameW = Math.max(...rows.map(r => r.action.length), 6) + 2;
   process.stdout.write(bold(`${stmt.product?.name ?? ''} · ${es ? 'matriz nivel × riesgo' : 'level × risk matrix'} (${VAAS_VERSION})\n\n`));
-  process.stdout.write('  ' + (es ? 'Acción' : 'Action').padEnd(nameW) + (es ? 'Riesgo' : 'Risk').padEnd(8) + levels.map(n => `V${n}`.padEnd(4)).join('') + '\n');
+  process.stdout.write('  ' + (es ? 'Acción' : 'Action').padEnd(nameW) + (es ? 'Riesgo' : 'Risk').padEnd(8) + levels.map(n => `V${n}`.padEnd(4)).join('') + surfaces.map((_, i) => `R${i + 1}`.padEnd(4)).join('') + '\n');
   for (const row of rows) {
-    const cells = row.outcomes.map(o => OUTCOME_PAINT[o](short[o].padEnd(4))).join('');
+    const cells = row.outcomes.map(o => OUTCOME_PAINT[o](short[o].padEnd(4))).join('')
+      + surfaces.map(sf => OUTCOME_PAINT[row.requested[sf]](short[row.requested[sf]].padEnd(4))).join('');
     process.stdout.write('  ' + row.action.padEnd(nameW) + row.riskClass.padEnd(8) + cells + '\n');
+  }
+  if (surfaces.length > 0) {
+    process.stdout.write('\n  ' + dim((es ? 'Orden directa (no depende del nivel): ' : 'Direct order (level-independent): ') + surfaces.map((sf, i) => `R${i + 1} = ${sf}`).join(' · ')) + '\n');
   }
   process.stdout.write('\n  ' + dim(es
     ? `E = ejecuta (auditada, deshacer ${gate.undoWindowDays} días) · P = propuesta a la bandeja · H = humano`
     : `E = execute (audited, ${gate.undoWindowDays}-day undo) · P = proposal to the tray · H = human`) + '\n');
 }
 
-function cliDecide(file, action, level, locale, jsonOut) {
+function cliDecide(file, action, level, locale, jsonOut, ctx = {}) {
   const es = locale === 'es';
-  if (!action || level === undefined) fail(es ? 'Uso: decide <fichero.json> <acción> <nivel>' : 'Usage: decide <file.json> <action> <level>');
+  if (!action || level === undefined) fail(es ? 'Uso: decide <fichero.json> <acción> <nivel> [--origin requested --surface <s> [--untrusted]]' : 'Usage: decide <file.json> <action> <level> [--origin requested --surface <s> [--untrusted]]');
   const stmt = readStatement(file, locale);
   const gate = createGate(stmt, { strict: false });
-  const d = gate.decide(action, Number.parseInt(level, 10));
+  // Number() and not parseInt: «3abc» is not a level and must fall to V0 (P4).
+  const d = gate.decide(action, Number(level), ctx);
   if (jsonOut) return void process.stdout.write(JSON.stringify(d, null, 2) + '\n');
   const label = OUTCOME_PAINT[d.outcome](bold(OUTCOME_LABEL[locale][d.outcome].toUpperCase()));
-  process.stdout.write(`${label} — ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
-  process.stdout.write(dim(`  ${es ? 'acción' : 'action'}: ${action} · ${es ? 'riesgo' : 'risk'}: ${d.riskClass} · ${es ? 'nivel' : 'level'}: V${d.level}`) + '\n');
+  process.stdout.write(`${label}: ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
+  process.stdout.write(dim(`  ${es ? 'acción' : 'action'}: ${action} · ${es ? 'riesgo' : 'risk'}: ${d.riskClass} · ${es ? 'nivel' : 'level'}: V${d.level} · ${es ? 'origen' : 'origin'}: ${d.origin}`) + '\n');
   if (d.obligations.length > 0) process.stdout.write(dim(`  ${es ? 'obligaciones' : 'obligations'}: ${d.obligations.join(' · ')}`) + '\n');
 }
 
@@ -1120,15 +1580,15 @@ function cliFederate(fileA, fileB, levels, action, locale, jsonOut) {
     const d = fed.decide(action, lA, lB);
     if (jsonOut) return void process.stdout.write(JSON.stringify(d, null, 2) + '\n');
     const label = OUTCOME_PAINT[d.outcome](bold((OUTCOME_LABEL[locale][d.outcome] ?? d.outcome).toUpperCase()));
-    process.stdout.write(`${label} — ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
+    process.stdout.write(`${label}: ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
     return;
   }
   const actions = [...new Set([...a.actionCatalogue.map(x => x.action), ...b.actionCatalogue.map(x => x.action)])];
   const rows = actions.map(x => ({ action: x, ...fed.decide(x, lA, lB) }));
   if (jsonOut) return void process.stdout.write(JSON.stringify({ undoWindowDays: fed.undoWindowDays, ceiling: fed.ceiling, decisions: rows }, null, 2) + '\n');
   process.stdout.write(bold(es
-    ? `Composición V6 — ${a.product.name} (V${lA}) ⇄ ${b.product.name} (V${lB})\n\n`
-    : `V6 composition — ${a.product.name} (V${lA}) ⇄ ${b.product.name} (V${lB})\n\n`));
+    ? `Composición V6: ${a.product.name} (V${lA}) ⇄ ${b.product.name} (V${lB})\n\n`
+    : `V6 composition: ${a.product.name} (V${lA}) ⇄ ${b.product.name} (V${lB})\n\n`));
   const nameW = Math.max(...actions.map(x => x.length)) + 2;
   for (const r of rows) {
     const label = OUTCOME_PAINT[r.outcome]((OUTCOME_LABEL[locale][r.outcome] ?? r.outcome).padEnd(10));
@@ -1166,6 +1626,9 @@ async function main(argv) {
     else if (a === '--out') flags.out = argv[++i];
     else if (a === '--action') flags.action = argv[++i];
     else if (a === '--levels') { flags.levels = [argv[++i], argv[++i]]; }
+    else if (a === '--origin') flags.origin = argv[++i];
+    else if (a === '--surface') flags.surface = argv[++i];
+    else if (a === '--untrusted') flags.untrusted = true;
     else args.push(a);
   }
   const locale = detectLocale(flags.lang);
@@ -1187,7 +1650,13 @@ async function main(argv) {
     case 'init': await cliInit(rest[0], locale, flags.json); break;
     case 'validate': cliValidate(rest[0], locale, flags.json); break;
     case 'matrix': cliMatrix(rest[0], locale); break;
-    case 'decide': cliDecide(rest[0], rest[1], rest[2], locale, flags.json); break;
+    case 'decide': cliDecide(rest[0], rest[1], rest[2], locale, flags.json, { origin: flags.origin, surface: flags.surface, untrustedContext: flags.untrusted === true }); break;
+    case 'digest': {
+      const stmt = readStatement(rest[0], locale);
+      const digest = statementDigest(stmt);
+      process.stdout.write(flags.json ? JSON.stringify({ digest, statementVersion: stmt.statementVersion, date: stmt.date }, null, 2) + '\n' : `${digest}  ${stmt.statementVersion ?? '?'}  ${stmt.date ?? '?'}\n`);
+      break;
+    }
     case 'render': {
       const stmt = readStatement(rest[0], locale);
       process.stdout.write(statementToMarkdown(stmt, locale) + '\n');
