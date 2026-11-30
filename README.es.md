@@ -311,8 +311,6 @@ valor:
    declaración real hace la unidad más comparable.
 2. **Cita el paper** (DOI [10.5281/zenodo.24686999](https://doi.org/10.5281/zenodo.24686999))
    y pon una ⭐ al repo.
-3. **Dona** a través de [GitHub Sponsors](https://github.com/sponsors/NandoVer)
-   si el módulo te ha ahorrado el trabajo de construir esto tú.
 
 ## Cómo citar
 

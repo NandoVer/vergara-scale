@@ -2,7 +2,7 @@
 
 *Vergara Agentic Autonomy Scale (VAAS)*
 
-**Version 1.0 · 11 August 2026 · Fernando Vergara**
+**Version 1.1 · 30 November 2026 · Fernando Vergara**
 
 The scale is published to be used. This policy does not restrict use: it defines
 what it takes for a level claim to mean something. Without it, «we are V3» would
@@ -15,7 +15,7 @@ be one more adjective, exactly what the scale exists to eliminate.
 1. **You meet the seven properties P1-P7** for that level: monotonicity,
    invariant ceiling, reversibility and audit, fail-safe defaults, immediate
    descent, controller legibility and enforcement in code.
-2. **You publish a complete, accessible Autonomy Statement** (all ten fields,
+2. **You publish a complete, accessible Autonomy Statement** (all eleven fields,
    none left blank), somewhere a customer can consult without asking permission.
 3. **You link the canonical definition** and **cite the paper** in the
    documentation where you declare the level.
@@ -59,4 +59,4 @@ It would be possible and it would be counterproductive. A standard with a locked
 name does not get adopted: the cost of using it becomes legal rather than
 technical, and whoever is evaluating it picks another one. The name is worth what
 it demands, not what it is registered as. This policy is the mechanism: what makes
-saying «we are V3» valuable is that it forces you to publish the ten fields.
+saying «we are V3» valuable is that it forces you to publish the eleven fields.

@@ -1540,7 +1540,7 @@ function cliDecide(file, action, level, locale, jsonOut, ctx = {}) {
   const d = gate.decide(action, Number(level), ctx);
   if (jsonOut) return void process.stdout.write(JSON.stringify(d, null, 2) + '\n');
   const label = OUTCOME_PAINT[d.outcome](bold(OUTCOME_LABEL[locale][d.outcome].toUpperCase()));
-  process.stdout.write(`${label}: ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
+  process.stdout.write(`${label} · ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
   process.stdout.write(dim(`  ${es ? 'acción' : 'action'}: ${action} · ${es ? 'riesgo' : 'risk'}: ${d.riskClass} · ${es ? 'nivel' : 'level'}: V${d.level} · ${es ? 'origen' : 'origin'}: ${d.origin}`) + '\n');
   if (d.obligations.length > 0) process.stdout.write(dim(`  ${es ? 'obligaciones' : 'obligations'}: ${d.obligations.join(' · ')}`) + '\n');
 }
@@ -1580,7 +1580,7 @@ function cliFederate(fileA, fileB, levels, action, locale, jsonOut) {
     const d = fed.decide(action, lA, lB);
     if (jsonOut) return void process.stdout.write(JSON.stringify(d, null, 2) + '\n');
     const label = OUTCOME_PAINT[d.outcome](bold((OUTCOME_LABEL[locale][d.outcome] ?? d.outcome).toUpperCase()));
-    process.stdout.write(`${label}: ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
+    process.stdout.write(`${label} · ${RULE_LABEL[d.rule]?.[locale] ?? d.rule}\n`);
     return;
   }
   const actions = [...new Set([...a.actionCatalogue.map(x => x.action), ...b.actionCatalogue.map(x => x.action)])];

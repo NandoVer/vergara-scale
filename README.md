@@ -309,8 +309,6 @@ value:
    Statement makes the unit more comparable.
 2. **Cite the paper** (DOI [10.5281/zenodo.24686999](https://doi.org/10.5281/zenodo.24686999))
    and give the repo a ⭐.
-3. **Donate** through [GitHub Sponsors](https://github.com/sponsors/NandoVer) if
-   the module saved you the work of building this yourself.
 
 ## How to cite
 
